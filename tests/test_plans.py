@@ -14,6 +14,7 @@ def route():
         "points": [{"at": [7.5, 46.1]}, {"at": [7.6, 46.2], "direct": True}],
         "distance": 5200,
         "up": 310,
+        "line": "_p~iF~ps|U_ulLnnqC",
     }
 
 
@@ -29,10 +30,11 @@ def test_a_route_is_saved_changed_and_deleted(signed_in, route, saved):
     # when
     signed_in.post("/api/plans", {"plan": json.dumps({**route, "name": "Longer loop"})})
     names = [plan["name"] for plan in saved()]
+    line = saved()[0]["line"]
     signed_in.post("/api/plans/delete", {"id": ID})
 
     # then
-    assert names == ["Longer loop"] and saved() == []
+    assert (names, line, saved()) == (["Longer loop"], route["line"], [])
 
 
 @pytest.mark.parametrize(
@@ -44,6 +46,8 @@ def test_a_route_is_saved_changed_and_deleted(signed_in, route, saved):
         {"points": [{"at": [7.5, 146.1]}, {"at": [7.6, 46.2]}]},
         {"points": "no"},
         {"distance": "far"},
+        {"line": "<script>"},
+        {"line": "a" * 6001},
     ],
 )
 def test_a_broken_route_is_refused(signed_in, route, saved, broken):

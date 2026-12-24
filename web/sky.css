@@ -1900,3 +1900,52 @@ progress {
     display: none;
   }
 }
+.plan > .head {
+  margin: 0;
+}
+.plan h1 {
+  font-size: 2rem;
+}
+.plan .note a {
+  color: inherit;
+  font-weight: 700;
+}
+.route-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-top: 1px solid var(--sheet-line);
+}
+.route-row a {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  padding: 0.6rem 0;
+  color: inherit;
+  text-decoration: none;
+}
+.route-row .pic {
+  height: 60px;
+}
+.route-row b,
+.route-row small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.route-row a:hover b {
+  text-decoration: underline;
+}
+.route-row button {
+  color: var(--sheet-muted);
+  font-size: 0.86rem;
+}
+@media (min-width: 861px) {
+  .planning .maplibregl-ctrl-top-right {
+    top: 4rem;
+  }
+}

@@ -2,7 +2,7 @@ import { $, $$, GET, SPORTS, activities, avg, clock, data, day, days, hm, int, l
 import { close, list as listAll, show } from './activity.js'
 import * as C from './coach.js'
 import { paint, themeButton } from './theme.js'
-import { closePlan, openPlan } from './plan.js'
+import { closeMap, openMap } from './plan.js'
 import { health } from './health.js'
 import { progress } from './progress.js'
 import { refresh, watch } from './refresh.js'
@@ -12,7 +12,7 @@ $('#app').innerHTML =
 <section id="tab-health"><div class="prog"></div></section>
 <section id="tab-progress"><div class="prog"></div></section>
 <section id="tab-activities"><div class="acts"></div><div class="one" hidden></div></section>
-<section id="tab-plan"></section>`
+<section id="tab-map"></section>`
 const tau = Math.PI * 2,
   by = {}
 for (const a of activities) (by[a.day] ||= []).push(a)
@@ -359,13 +359,13 @@ progress($('#tab-progress .prog'))
 listAll($('.acts'), () => refresh('activities'))
 let kept = 0
 const openPage = () => {
-  if (location.hash.slice(1) !== 'plan') closePlan()
   const [tab, id] = location.hash.slice(1).split('/'),
     one = tab === 'activities' && id
+  if (tab !== 'map') closeMap()
   if (!$('.acts').hidden) kept = lastY
   $('.acts').hidden = !!one
   $('.one').hidden = !one
-  document.title = one ? 'Activity, Athlete' : tab === 'plan' ? 'Plan, Athlete' : 'Athlete'
+  document.title = one ? 'Activity, Athlete' : tab === 'map' ? 'Map, Athlete' : 'Athlete'
   if (one) {
     show($('.one'), id)
     scrollTo(0, 0)
@@ -373,7 +373,7 @@ const openPage = () => {
     close()
     $('.one').innerHTML = ''
     if (tab === 'activities') scrollTo({ top: kept, behavior: 'instant' })
-    if (tab === 'plan') openPlan($('#tab-plan'))
+    if (tab === 'map') openMap($('#tab-map'), id)
   }
 }
 let lastY = 0
@@ -390,7 +390,7 @@ const TABS = [
   ['health', 'Health'],
   ['progress', 'Progress'],
   ['activities', 'Activities'],
-  ['plan', 'Plan'],
+  ['map', 'Map'],
 ]
 $('nav').innerHTML = TABS.map(([k, l]) => `<a href="#${k}">${l}</a>`).join('')
 const go = () => {
