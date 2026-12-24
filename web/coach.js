@@ -213,6 +213,7 @@ export {
   stepsAvg,
   left,
   table,
+  week7,
   trend,
   drop,
   slept,

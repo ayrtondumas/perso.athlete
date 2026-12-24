@@ -16,11 +16,14 @@ TYPES = {
 }
 ASSETS = {path.name: path for path in sorted(STATIC.iterdir()) if path.suffix in TYPES}
 VERSION = hashlib.sha256(b"".join(path.read_bytes() for path in ASSETS.values())).hexdigest()[:12]
-IMAGERY = "https://tiles.maps.eox.at https://wmts.geo.admin.ch https://s3.amazonaws.com/elevation-tiles-prod/"
+MAP_SERVICES = (
+    "https://tiles.maps.eox.at https://wmts.geo.admin.ch https://s3.amazonaws.com/elevation-tiles-prod/ "
+    "https://api3.geo.admin.ch https://tiles.openfreemap.org https://valhalla1.openstreetmap.de https://photon.komoot.io"
+)
 HEADERS = {
     "cache-control": "no-store",
     "content-security-policy": "default-src 'none'; script-src 'self'; worker-src 'self'; "
-    f"connect-src 'self' {IMAGERY}; img-src 'self' data: blob:; font-src 'self'; "
+    f"connect-src 'self' {MAP_SERVICES}; img-src 'self' data: blob:; font-src 'self'; "
     "style-src 'self'; style-src-attr 'unsafe-inline'; "
     "form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     "referrer-policy": "same-origin",

@@ -8,6 +8,7 @@ from athlete.app import SESSION_SECONDS, App
 from athlete.garmin import Garmin
 from athlete.garmin_data import GarminData
 from athlete.oauth import Google, OAuthError, Strava
+from athlete.plans import Plans
 from athlete.security import Signer, encode
 from athlete.strava_data import StravaData
 from athlete.sync import Sync
@@ -205,9 +206,9 @@ def sync(store, blobs, garmin, strava, fetch, clock):
 
 
 @pytest.fixture
-def browser(store, signer, post, parameters, clock, garmin, strava, sync):
+def browser(store, signer, post, parameters, clock, garmin, strava, sync, blobs):
     google = Google(parameters.__getitem__, f"{BASE_URL}/auth/google/callback", clock, post)
-    return Browser(App(BASE_URL, store, signer, google, strava, garmin, sync, clock))
+    return Browser(App(BASE_URL, store, signer, google, strava, garmin, sync, Plans(blobs), clock))
 
 
 @pytest.fixture

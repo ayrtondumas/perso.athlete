@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from athlete import pages
 from athlete.oauth import OAuthError
+from athlete.plans import InvalidPlan
 from athlete.security import hash_password, new_token, verify_password
 from athlete.web import Request, asset, compressed, cookie, page, payload, redirect
 
@@ -20,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 class App:
-    def __init__(self, base_url, store, signer, google, strava, garmin, sync, clock):
+    def __init__(self, base_url, store, signer, google, strava, garmin, sync, plans, clock):
         self._base_url = base_url
         self._store = store
         self._signer = signer
@@ -28,6 +29,7 @@ class App:
         self._strava = strava
         self._garmin = garmin
         self._sync = sync
+        self._plans = plans
         self._clock = clock
         self._public = {
             ("GET", "/health"): self._health,
@@ -41,6 +43,9 @@ class App:
             ("GET", "/account"): self._account,
             ("GET", "/api/data"): self._data,
             ("POST", "/api/sync"): self._synchronise,
+            ("GET", "/api/plans"): self._list_plans,
+            ("POST", "/api/plans"): self._save_plan,
+            ("POST", "/api/plans/delete"): self._delete_plan,
             ("POST", "/logout"): self._logout,
             ("GET", "/password"): self._password_page,
             ("POST", "/password"): self._set_password,
@@ -164,6 +169,18 @@ class App:
             today = utc
         only = "activities" if request.form.get("only") == "activities" else None
         return payload(self._sync.step(user["user_id"], today, request.form.get("force") == "1", only))
+
+    def _list_plans(self, request, user) -> dict:
+        return payload({"plans": self._plans.all(user["user_id"])})
+
+    def _save_plan(self, request, user) -> dict:
+        try:
+            return payload({"plans": self._plans.save(user["user_id"], request.form.get("plan", ""))})
+        except InvalidPlan as error:
+            return payload({"error": str(error)}, 400)
+
+    def _delete_plan(self, request, user) -> dict:
+        return payload({"plans": self._plans.delete(user["user_id"], request.form.get("id", ""))})
 
     def _activity(self, request, user) -> dict:
         number = request.path.removeprefix("/api/activity/")

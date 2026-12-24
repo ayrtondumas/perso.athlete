@@ -10,6 +10,7 @@ LEASE_SECONDS = 40
 FRESH_SECONDS = 15 * 60
 RECENT_DAYS = SLEEP_DAYS
 CURVES_PER_STEP = 10
+HEALTH_VERSION = 2
 LABELS = {
     "garmin:health": "Reading a year of health from Garmin",
     "garmin:nights": "Reading your nights",
@@ -136,7 +137,9 @@ class Sync:
         for provider in FULL:
             if self._connected(user_id, provider):
                 steps = ACTIVITIES if only == "activities" else RECENT
-                todo += steps[provider] if recent and provider in state["loaded"] else FULL[provider]
+                outdated = provider == "garmin" and not only and state.get("health_version") != HEALTH_VERSION
+                known = recent and provider in state["loaded"] and not outdated
+                todo += steps[provider] if known else FULL[provider]
         state.update(todo=[*todo, "build"], problems={}, count=0, day=str(today), only=only, power_left=0)
 
     def _connected(self, user_id: str, provider: str) -> bool:
@@ -169,6 +172,7 @@ class Sync:
         for day, sleep in nights.items():
             health["days"].setdefault(day, {})["sleep"] = sleep
         self._blobs.put(user_id, "garmin-health", health)
+        state["health_version"] = HEALTH_VERSION
 
     def _garmin_activities(self, user_id, state) -> None:
         self._blobs.put(user_id, "garmin-activities", self._garmin_data.activities(self._garmin.token(user_id), 10))
@@ -185,7 +189,9 @@ class Sync:
         oldest = str(today - timedelta(DAYS - 1))
         kept = {day: values for day, values in health["days"].items() if oldest <= day < str(start)}
         self._blobs.put(
-            user_id, "garmin-health", {"days": {**kept, **fresh["days"]}, "zones": fresh["zones"] or health["zones"]}
+            user_id,
+            "garmin-health",
+            {"days": {**kept, **fresh["days"]}, "zones": fresh["zones"] or health["zones"], "hr": fresh["hr"]},
         )
         self._garmin_recent_activities(user_id, state)
 
