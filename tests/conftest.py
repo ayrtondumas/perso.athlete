@@ -100,7 +100,6 @@ def post():
 @pytest.fixture
 def parameters():
     values = {
-        "/shared/owner-email": "Owner@example.com, friend@example.com",
         "/clients/google/client_id": "google-id",
         "/clients/google/secret": "google-secret",
         "/clients/strava/client_id": "42",
@@ -118,7 +117,7 @@ def signer(clock):
 def browser(store, signer, post, parameters, clock):
     google = Google(parameters.__getitem__, f"{BASE_URL}/auth/google/callback", clock, post)
     strava = Strava(parameters.__getitem__, f"{BASE_URL}/strava/callback", clock, post)
-    return Browser(App(BASE_URL, store, signer, google, strava, parameters.__getitem__, clock))
+    return Browser(App(BASE_URL, store, signer, google, strava, clock))
 
 
 @pytest.fixture

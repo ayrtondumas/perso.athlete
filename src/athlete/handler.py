@@ -20,7 +20,6 @@ _app = App(
     Signer(lambda: _parameters("/athlete/session-secret"), time.time),
     Google(_parameters, f"{_base_url}/auth/google/callback", time.time),
     Strava(_parameters, f"{_base_url}/strava/callback", time.time),
-    _parameters,
     time.time,
 )
 

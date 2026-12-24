@@ -6,7 +6,6 @@ LOGIN_ERRORS = {
     "expired": "That sign-in expired. Please try again.",
     "cancelled": "Google sign-in was cancelled.",
     "google": "Google sign-in failed. Please try again.",
-    "private": "This Google account does not have access.",
 }
 NOTICES = {
     "password": "Password saved. You can now sign in with your email.",
@@ -64,7 +63,7 @@ def login(error: str | None = None, email: str = "") -> str:
         f"""
     <div class="split">
       <div><h1>Every ride, run<br>and rest day.</h1>
-        <p class="lead">My training and health, in one place.</p></div>
+        <p class="lead">Your training and health, in one place.</p></div>
       <section class="card">
         {_alert(LOGIN_ERRORS.get(error or ""))}
         <a class="btn solid wide" href="/auth/google">Continue with Google</a>

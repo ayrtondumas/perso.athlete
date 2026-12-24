@@ -36,11 +36,11 @@ def test_reads_the_full_name_once_while_cached(parameters, ssm):
 
 def test_reads_again_after_the_cache_expires(parameters, ssm, timer):
     # given
-    parameters("/shared/owner-email")
+    parameters("/athlete/session-secret")
     timer.return_value = 401.0
 
     # when
-    parameters("/shared/owner-email")
+    parameters("/athlete/session-secret")
 
     # then
     assert ssm.get_parameter.call_count == 2
