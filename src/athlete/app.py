@@ -19,12 +19,13 @@ logger = logging.getLogger(__name__)
 
 
 class App:
-    def __init__(self, base_url, store, signer, google, strava, clock):
+    def __init__(self, base_url, store, signer, google, strava, garmin, clock):
         self._base_url = base_url
         self._store = store
         self._signer = signer
         self._google = google
         self._strava = strava
+        self._garmin = garmin
         self._clock = clock
         self._public = {
             ("GET", "/health"): self._health,
@@ -41,6 +42,8 @@ class App:
             ("GET", "/strava/connect"): self._strava_start,
             ("GET", "/strava/callback"): self._strava_callback,
             ("POST", "/strava/disconnect"): self._strava_disconnect,
+            ("POST", "/garmin/connect"): self._garmin_connect,
+            ("POST", "/garmin/disconnect"): self._garmin_disconnect,
         }
 
     def handle(self, event: dict) -> dict:
@@ -124,7 +127,8 @@ class App:
 
     def _home(self, request, user) -> dict:
         strava = self._store.get(f"USER#{user['user_id']}", "STRAVA")
-        return page(pages.home(user, strava, request.query.get("notice")))
+        garmin = self._store.get(f"USER#{user['user_id']}", "GARMIN")
+        return page(pages.home(user, strava, garmin, request.query.get("notice")))
 
     def _password_page(self, request, user) -> dict:
         return page(pages.password(user))
@@ -176,3 +180,19 @@ class App:
                     return redirect("/?notice=strava-failed")
             self._store.delete(*key)
         return redirect("/?notice=strava-disconnected")
+
+    def _garmin_connect(self, request, user) -> dict:
+        try:
+            accepted = self._garmin.connect(user["user_id"], request.form.get("api_key", "").strip())
+        except OAuthError:
+            logger.exception("Garmin connection failed")
+            return redirect("/?notice=garmin-failed")
+        if not accepted:
+            return redirect("/?notice=garmin-key")
+        self._store.put({"pk": f"USER#{user['user_id']}", "sk": "GARMIN", "connected_at": int(self._clock())})
+        return redirect("/?notice=garmin-connected")
+
+    def _garmin_disconnect(self, request, user) -> dict:
+        self._garmin.disconnect(user["user_id"])
+        self._store.delete(f"USER#{user['user_id']}", "GARMIN")
+        return redirect("/?notice=garmin-disconnected")

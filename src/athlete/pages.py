@@ -15,6 +15,10 @@ NOTICES = {
     "strava-expired": "That Strava request expired. Please try again.",
     "strava-scope": "Strava needs every box ticked to share your activities. Please try again.",
     "strava-failed": "Strava did not answer as expected. Please try again.",
+    "garmin-connected": "Garmin Connect is connected.",
+    "garmin-disconnected": "Garmin Connect is disconnected and your key is deleted here.",
+    "garmin-key": "Garmin refused that key. Check that you copied all of it and that it has not expired.",
+    "garmin-failed": "Garmin did not answer as expected. Please try again.",
 }
 
 
@@ -78,7 +82,26 @@ def login(error: str | None = None, email: str = "") -> str:
     )
 
 
-def home(user: dict, strava: dict | None, notice: str | None) -> str:
+GARMIN_KEYS = "https://connect.garmin.com/app/settings/personalApiToken"
+
+
+def _garmin_card(garmin: dict | None) -> str:
+    if garmin:
+        state = '<span class="tag on">Connected</span>'
+        content = """<p>Your key is saved, encrypted, for your account only. Garmin emails you before it expires.</p>
+        <form method="post" action="/garmin/disconnect"><button class="btn ghost">Disconnect</button></form>"""
+    else:
+        state = '<span class="tag">Not connected</span>'
+        content = f"""<p>Sleep, heart rate, stress and recovery.
+          <a href="{GARMIN_KEYS}" target="_blank" rel="noopener">Create a key in Garmin Connect</a>, then paste it here.</p>
+        <form class="wide" method="post" action="/garmin/connect">
+          <label>Personal API key<input type="password" name="api_key" maxlength="2048" autocomplete="off" required></label>
+          <button class="btn solid">Connect Garmin</button>
+        </form>"""
+    return f'<section class="card"><div class="head"><h2>Garmin Connect</h2>{state}</div>{content}</section>'
+
+
+def home(user: dict, strava: dict | None, garmin: dict | None, notice: str | None) -> str:
     if strava:
         state = '<span class="tag on">Connected</span>'
         text = f"Linked to {escape(strava['athlete_name'])}. Your activities will show up here soon."
@@ -95,8 +118,7 @@ def home(user: dict, strava: dict | None, notice: str | None) -> str:
     <p class="lead">Connect your accounts to start tracking your health and fitness.</p>
     <div class="cards">
       <section class="card"><div class="head"><h2>Strava</h2>{state}</div><p>{text}</p>{action}</section>
-      <section class="card"><div class="head"><h2>Garmin Connect</h2><span class="tag">Coming later</span></div>
-        <p>Sleep, heart rate, stress and recovery. Garmin has to grant API access first.</p></section>
+      {_garmin_card(garmin)}
     </div>""",
         user,
     )
