@@ -39,6 +39,8 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 
 label { display: block; margin-bottom: 1rem; font-size: 0.95rem; }
 input { display: block; width: 100%; margin-top: 0.3rem; padding: 0.65rem 0.9rem; border: 1.5px solid #8f8497; border-radius: 0.8rem; background: #fff; color: var(--text); font: inherit; }
+.open { margin: -0.6rem 0 1.8rem; }
+.after { margin-top: 1rem; font-size: 0.95rem; }
 .or { display: flex; align-items: center; gap: 0.8rem; margin: 1rem 0; font-size: 0.9rem; }
 .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 .alert { margin-bottom: 1.2rem; padding: 0.7rem 1rem; border-radius: 0.8rem; background: #f3e6f6; }

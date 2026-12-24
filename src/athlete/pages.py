@@ -1,5 +1,7 @@
 from html import escape
 
+from athlete.web import link
+
 LOGIN_ERRORS = {
     "password": "Wrong email or password.",
     "locked": "Too many attempts. Wait 15 minutes, or use Google.",
@@ -24,7 +26,7 @@ NOTICES = {
 
 def _document(title: str, content: str, user: dict | None = None) -> str:
     menu = (
-        """<nav><a href="/password">Password</a>
+        """<nav><a href="/account">Account</a><a href="/password">Password</a>
       <form method="post" action="/logout"><button class="link">Sign out</button></form></nav>"""
         if user
         else ""
@@ -37,8 +39,8 @@ def _document(title: str, content: str, user: dict | None = None) -> str:
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#d2eef0">
   <title>{escape(title)} · Athlete</title>
-  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/app.css">
+  <link rel="icon" href="{link("favicon.svg")}" type="image/svg+xml">
+  <link rel="stylesheet" href="{link("app.css")}">
 </head>
 <body>
   <header><a class="mark" href="/"><i aria-hidden="true">t</i>Athlete</a>{menu}</header>
@@ -101,26 +103,83 @@ def _garmin_card(garmin: dict | None) -> str:
     return f'<section class="card"><div class="head"><h2>Garmin Connect</h2>{state}</div>{content}</section>'
 
 
-def home(user: dict, strava: dict | None, garmin: dict | None, notice: str | None) -> str:
+def _strava_card(strava: dict | None) -> str:
     if strava:
         state = '<span class="tag on">Connected</span>'
-        text = f"Linked to {escape(strava['athlete_name'])}. Your activities will show up here soon."
+        text = f"Linked to {escape(strava['athlete_name'])}. Read-only access."
         action = '<form method="post" action="/strava/disconnect"><button class="btn ghost">Disconnect</button></form>'
     else:
         state = '<span class="tag">Not connected</span>'
         text = "Rides, runs and every other activity. Read-only access."
         action = '<a class="btn strava" href="/strava/connect">Connect with Strava</a>'
+    return f'<section class="card"><div class="head"><h2>Strava</h2>{state}</div><p>{text}</p>{action}</section>'
+
+
+def account(user: dict, strava: dict | None, garmin: dict | None, problems: dict, notice: str | None) -> str:
+    refused = [name for key, name in (("garmin", "Garmin"), ("strava", "Strava")) if problems.get(key) == "reconnect"]
+    if strava or garmin:
+        lead = '<p class="lead">Your accounts, and the data they share with Athlete.</p>'
+        action = '<p class="open"><a class="btn solid" href="/">Open my dashboard</a></p>'
+    else:
+        lead, action = '<p class="lead">Connect your accounts to see your health and training.</p>', ""
     return _document(
-        "Home",
+        "Account",
         f"""
     {_alert(NOTICES.get(notice or ""))}
+    {_alert(f"{' and '.join(refused)} refused the saved access. Disconnect, then connect again." if refused else None)}
     <h1>Hello {escape(user["name"])}.</h1>
-    <p class="lead">Connect your accounts to start tracking your health and fitness.</p>
+    {lead}{action}
     <div class="cards">
-      <section class="card"><div class="head"><h2>Strava</h2>{state}</div><p>{text}</p>{action}</section>
+      {_strava_card(strava)}
       {_garmin_card(garmin)}
-    </div>""",
+    </div>
+    <p class="after">Disconnecting deletes the data that account shared.</p>""",
         user,
+    )
+
+
+def _screen(title: str, script: str, content: str) -> str:
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{title}</title>
+  <link rel="icon" href="{link("favicon.svg")}" type="image/svg+xml">
+  <link rel="stylesheet" href="{link("sky.css")}">
+  <script src="{link("theme-start.js")}"></script>
+  <script type="module" src="{link(script)}"></script>
+</head>
+<body>
+  <header><a class="mark" href="/"><i aria-hidden="true">t</i>Athlete</a>{content}
+</body>
+</html>"""
+
+
+def app() -> str:
+    return _screen(
+        "Athlete",
+        "sky.js",
+        """<nav></nav>
+    <div class="actions"><button id="refresh" title="Get the latest from Garmin and Strava">Refresh</button>
+      <button id="theme"></button><a href="/account">Account</a></div></header>
+  <div id="notice" role="status" hidden></div>
+  <main class="full" id="app"><noscript><p class="wait">Athlete needs JavaScript to draw your data.</p></noscript></main>""",
+    )
+
+
+def loading() -> str:
+    return _screen(
+        "Loading, Athlete",
+        "loading.js",
+        """<div class="actions"><a href="/account">Account</a></div></header>
+  <main class="wait"><h1>Loading your data</h1>
+    <p class="muted" id="step" role="status">Starting</p>
+    <progress id="progress" max="1" value="0.02" aria-label="Loading"></progress>
+    <p class="muted">The first time takes about a minute. Keep this page open.</p>
+    <button class="btn" id="again" hidden>Try again</button>
+    <noscript><p>Athlete needs JavaScript to load your data.</p></noscript></main>""",
     )
 
 

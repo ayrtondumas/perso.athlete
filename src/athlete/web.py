@@ -1,17 +1,27 @@
 import base64
+import gzip
+import hashlib
+import json
+from functools import cache
 from pathlib import Path
 from urllib.parse import parse_qsl
 
 STATIC = Path(__file__).parent / "static"
-ASSETS = {
-    "app.css": "text/css; charset=utf-8",
-    "favicon.svg": "image/svg+xml",
-    "mingzat-latin-400.woff2": "font/woff2",
-    "mingzat-latin-ext-400.woff2": "font/woff2",
+TYPES = {
+    ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".mjs": "text/javascript; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".woff2": "font/woff2",
 }
+ASSETS = {path.name: path for path in sorted(STATIC.iterdir()) if path.suffix in TYPES}
+VERSION = hashlib.sha256(b"".join(path.read_bytes() for path in ASSETS.values())).hexdigest()[:12]
+IMAGERY = "https://tiles.maps.eox.at https://wmts.geo.admin.ch https://s3.amazonaws.com/elevation-tiles-prod/"
 HEADERS = {
     "cache-control": "no-store",
-    "content-security-policy": "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; "
+    "content-security-policy": "default-src 'none'; script-src 'self'; worker-src 'self'; "
+    f"connect-src 'self' {IMAGERY}; img-src 'self' data: blob:; font-src 'self'; "
+    "style-src 'self'; style-src-attr 'unsafe-inline'; "
     "form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     "referrer-policy": "same-origin",
     "strict-transport-security": "max-age=31536000",
@@ -49,12 +59,39 @@ def cookie(name: str, value: str, max_age: int) -> str:
     return f"{name}={value}; Path=/; Max-Age={max_age}; Secure; HttpOnly; SameSite=Lax"
 
 
-def asset(name: str) -> dict | None:
-    if name not in ASSETS:
-        return None
+def payload(value: dict, status: int = 200) -> dict:
+    return {"statusCode": status, "headers": {**HEADERS, "content-type": "application/json"}, "body": json.dumps(value)}
+
+
+def compressed(body: bytes, headers: dict | None = None) -> dict:
     return {
         "statusCode": 200,
-        "headers": {**HEADERS, "content-type": ASSETS[name], "cache-control": "public, max-age=3600"},
-        "body": base64.b64encode((STATIC / name).read_bytes()).decode(),
+        "headers": {**HEADERS, "content-type": "application/json", "content-encoding": "gzip", **(headers or {})},
+        "body": base64.b64encode(body).decode(),
+        "isBase64Encoded": True,
+    }
+
+
+def link(name: str) -> str:
+    return f"/static/{VERSION}/{name}"
+
+
+# The version in the address changes with the files, so browsers can keep them for good.
+@cache
+def asset(place: str) -> dict | None:
+    version, _, name = place.rpartition("/")
+    if name not in ASSETS or version not in ("", VERSION):
+        return None
+    body, path = ASSETS[name].read_bytes(), ASSETS[name]
+    headers = {
+        "content-type": TYPES[path.suffix],
+        "cache-control": "public, max-age=31536000, immutable" if version else "public, max-age=3600",
+    }
+    if path.suffix != ".woff2":
+        return compressed(gzip.compress(body, 9, mtime=0), headers)
+    return {
+        "statusCode": 200,
+        "headers": {**HEADERS, **headers},
+        "body": base64.b64encode(body).decode(),
         "isBase64Encoded": True,
     }

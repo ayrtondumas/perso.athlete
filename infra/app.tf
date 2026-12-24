@@ -1,3 +1,7 @@
+locals {
+  data_bucket = "arn:aws:s3:::athlete-data-${var.account_id}"
+}
+
 data "aws_apigatewayv2_api" "athlete" {
   api_id = var.api_id
 }
@@ -78,6 +82,16 @@ data "aws_iam_policy_document" "app" {
     actions   = ["ssm:PutParameter", "ssm:DeleteParameter"]
     resources = ["arn:aws:ssm:${var.region}:${var.account_id}:parameter/athlete/users/*"]
   }
+
+  statement {
+    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = ["${local.data_bucket}/*"]
+  }
+
+  statement {
+    actions   = ["s3:ListBucket"]
+    resources = [local.data_bucket]
+  }
 }
 
 resource "aws_iam_role" "app" {
@@ -107,13 +121,14 @@ resource "aws_lambda_function" "app" {
   handler          = "athlete.handler.handler"
   filename         = data.archive_file.app.output_path
   source_code_hash = data.archive_file.app.output_base64sha256
-  memory_size      = 512
-  timeout          = 15
+  memory_size      = 1024
+  timeout          = 29
 
   environment {
     variables = {
-      BASE_URL   = "https://athlete.tonton.company"
-      TABLE_NAME = aws_dynamodb_table.athlete.name
+      BASE_URL    = "https://athlete.tonton.company"
+      TABLE_NAME  = aws_dynamodb_table.athlete.name
+      DATA_BUCKET = "athlete-data-${var.account_id}"
     }
   }
 

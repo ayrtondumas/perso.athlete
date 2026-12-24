@@ -1,3 +1,4 @@
+import gzip
 import json
 from urllib.parse import parse_qs, urlencode, urlparse
 
@@ -5,8 +6,11 @@ import pytest
 
 from athlete.app import SESSION_SECONDS, App
 from athlete.garmin import Garmin
+from athlete.garmin_data import GarminData
 from athlete.oauth import Google, OAuthError, Strava
 from athlete.security import Signer, encode
+from athlete.strava_data import StravaData
+from athlete.sync import Sync
 
 BASE_URL = "https://athlete.test"
 OWNER = {"user_id": "google:1", "email": "owner@example.com", "name": "Sam"}
@@ -38,6 +42,48 @@ class FakeStore:
         item["count"] += 1
         return item["count"]
 
+    def claim(self, pk, sk, now, seconds):
+        if self.items.get((pk, sk), {"until": 0})["until"] > now:
+            return False
+        self.items[pk, sk] = {"pk": pk, "sk": sk, "until": now + seconds}
+        return True
+
+
+class FakeBlobs:
+    def __init__(self):
+        self.files = {}
+
+    def put(self, user_id, name, value):
+        self.files[user_id, name] = gzip.compress(json.dumps(value).encode())
+        return self.files[user_id, name]
+
+    def raw(self, user_id, name):
+        return self.files.get((user_id, name))
+
+    def get(self, user_id, name, default=None):
+        body = self.raw(user_id, name)
+        return json.loads(gzip.decompress(body)) if body else default
+
+    def clear(self, user_id, prefix):
+        self.files = {key: body for key, body in self.files.items() if key[0] != user_id or not key[1].startswith(prefix)}
+
+
+class FakeFetch:
+    """Answers by the start of the address; the longest match wins."""
+
+    def __init__(self):
+        self.calls = []
+        self.answers = {}
+        self.headers = {}
+
+    def __call__(self, url, token):
+        self.calls.append(url)
+        match = max((start for start in self.answers if url.startswith(start)), key=len, default=None)
+        answer = self.answers.get(match, OAuthError("no answer", 404))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer, self.headers
+
 
 class FakePost:
     def __init__(self):
@@ -58,6 +104,9 @@ class FakeVault:
 
     def save(self, user_id, name, value):
         self.values[user_id, name] = value
+
+    def read(self, user_id, name):
+        return self.values.get((user_id, name))
 
     def delete(self, user_id, name):
         self.values.pop((user_id, name), None)
@@ -131,10 +180,34 @@ def signer(clock):
 
 
 @pytest.fixture
-def browser(store, signer, post, vault, parameters, clock):
+def blobs():
+    return FakeBlobs()
+
+
+@pytest.fixture
+def fetch():
+    return FakeFetch()
+
+
+@pytest.fixture
+def garmin(vault, clock, post):
+    return Garmin(vault, clock, post)
+
+
+@pytest.fixture
+def strava(parameters, clock, post):
+    return Strava(parameters.__getitem__, f"{BASE_URL}/strava/callback", clock, post)
+
+
+@pytest.fixture
+def sync(store, blobs, garmin, strava, fetch, clock):
+    return Sync(store, blobs, garmin, GarminData(fetch), strava, StravaData(fetch), clock)
+
+
+@pytest.fixture
+def browser(store, signer, post, parameters, clock, garmin, strava, sync):
     google = Google(parameters.__getitem__, f"{BASE_URL}/auth/google/callback", clock, post)
-    strava = Strava(parameters.__getitem__, f"{BASE_URL}/strava/callback", clock, post)
-    return Browser(App(BASE_URL, store, signer, google, strava, Garmin(vault, post), clock))
+    return Browser(App(BASE_URL, store, signer, google, strava, garmin, sync, clock))
 
 
 @pytest.fixture

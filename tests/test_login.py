@@ -23,7 +23,7 @@ def test_google_sign_in_opens_the_home_page(browser, google_answer, post):
 
     # then
     assert response["headers"]["location"] == "/"
-    assert "Hello Sam." in browser.get("/")["body"]
+    assert "Hello Sam." in browser.get("/account")["body"]
     assert start["redirect_uri"] == "https://athlete.test/auth/google/callback"
     assert post.calls[0][1]["code_verifier"]
     assert all("Secure; HttpOnly; SameSite=Lax" in item for item in response["cookies"])
@@ -74,7 +74,7 @@ def test_password_sign_in_opens_the_same_account(with_password):
 
     # then
     assert response["headers"]["location"] == "/"
-    assert "Hello Sam." in with_password.get("/")["body"]
+    assert "Hello Sam." in with_password.get("/account")["body"]
 
 
 @pytest.mark.parametrize(
@@ -152,14 +152,14 @@ def test_session_ends_when_it_expires(signed_in, clock):
 def test_each_account_only_sees_its_own_data(signed_in, google_answer, store):
     # given
     store.put({"pk": "USER#google:1", "sk": "STRAVA", "athlete_name": "Owner Rider"})
-    owner_page = signed_in.get("/")["body"]
+    owner_page = signed_in.get("/account")["body"]
     signed_in.cookies.clear()
     start = query_of(signed_in.get("/auth/google"))
     google_answer(start["nonce"], sub="2", email="friend@example.com", given_name="Alex")
     signed_in.get("/auth/google/callback", code="abc", state=start["state"])
 
     # when
-    friend_page = signed_in.get("/")["body"]
+    friend_page = signed_in.get("/account")["body"]
 
     # then
     assert "Owner Rider" in owner_page

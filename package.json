@@ -1,0 +1,8 @@
+{
+  "name": "athlete-web",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node web/build.mjs" },
+  "dependencies": { "maplibre-gl": "6.23.1" },
+  "devDependencies": { "esbuild": "^0.28.0" }
+}
