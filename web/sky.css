@@ -1299,8 +1299,8 @@ body:has(main.full) {
   --l-temp: #ffb27a;
 }
 [data-theme='light'] body {
-  --section: #fdfcfd;
-  --inset: #f4ecf9;
+  --section: #ffffff8f;
+  --inset: #ffffff6b;
   color-scheme: light;
   --s-deep: #6b41a3;
   --s-rem: #c2508f;

@@ -85,6 +85,10 @@ def test_sections_use_elevated_surfaces():
 
     assert "--section:" in css
     assert "--inset:" in css
+    assert "--section: #ffffff8f" in css
+    assert "--inset: #ffffff6b" in css
+    assert "--section: #1e1528" in css
+    assert "--inset: #271b34" in css
     assert ".prog > section" in css
     assert "background: var(--section)" in css
     assert "background: var(--inset)" in css
