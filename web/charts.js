@@ -26,6 +26,17 @@ export function sportRows(n, value) {
   }
   return weeks.map(w => ({ ...w, v: w.parts.reduce((sum, p) => sum + p.v, 0) }))
 }
+export function sportDays(n, value) {
+  return days.slice(-n).map(day => {
+    const parts = Object.entries(SPORTS).map(([k, [l]]) => ({ k, l, c: `var(--${k})`, v: 0 }))
+    for (const a of activities)
+      if (a.day === day.d) {
+        const part = parts.find(p => p.k === a.sport)
+        if (part) part.v += value(a) || 0
+      }
+    return { d: day.d, parts, v: parts.reduce((sum, p) => sum + p.v, 0) }
+  })
+}
 
 const nice = (lo, hi) => {
   const raw = (hi - lo) / 3 || 1,

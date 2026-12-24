@@ -149,7 +149,7 @@ export function list(root, reload) {
     text = '',
     order = 'day',
     shown = 40
-  root.innerHTML = `<h1 id="count"></h1><div class="tools">${sportPick()}<input type="search" id="find" placeholder="Search by name or place" aria-label="Search activities"><select id="order" aria-label="Sort by"><option value="day">Newest first</option><option value="distance">Longest distance</option><option value="time">Longest time</option><option value="elevationGain">Most climbing</option><option value="activityTrainingLoad">Hardest</option></select><button class="btn" id="reload">Reload activities</button></div><div id="rows"></div><button class="more" id="more">Show more</button>`
+  root.innerHTML = `<section class="block"><h1 id="count"></h1><div class="tools">${sportPick()}<input type="search" id="find" placeholder="Search by name or place" aria-label="Search activities"><select id="order" aria-label="Sort by"><option value="day">Newest first</option><option value="distance">Longest distance</option><option value="time">Longest time</option><option value="elevationGain">Most climbing</option><option value="activityTrainingLoad">Hardest</option></select><button class="btn" id="reload">Reload activities</button></div><div id="rows"></div><button class="more" id="more">Show more</button></section>`
   const value = a => (order === 'time' ? moving(a) : a[order] || 0)
   const row = a => {
     const cell = (l, v, c = '') => `<span class="v ${c}">${v ? `<b>${v}</b><small>${l}</small>` : ''}</span>`,
@@ -833,11 +833,11 @@ export async function show(root, id) {
   document.body.classList.toggle('mapfull', !!gps)
   const top = `<div class="wrap top"><div><small><i class="dot" style="--c:var(--${a.sport});margin-right:.4rem"></i>${day(a.day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} at ${a.startTimeLocal.slice(11, 16)}${a.locationName ? `, ${esc(a.locationName)}` : ''}</small><h1 tabindex="-1">${title(a)}</h1><small>${[x.device || a.device, x.gear].filter(Boolean).map(esc).join(', ')}</small></div></div>`
   root.innerHTML = `${gps ? '' : top}${gps ? `<div class="mapbox"><div id="map"></div><div class="over"><button class="btn go" id="fly">Fly the route</button><div class="seg" id="tint" role="group" aria-label="Colour the route by"></div></div><div class="scale" hidden></div></div><button class="btn" id="bare" aria-expanded="true">Hide stats</button>` : ''}
-<div class="${gps ? 'panel' : 'wrap'}"${gps ? ' tabindex="0" role="region" aria-label="Activity stats"' : ''}>${gps ? top : ''}${/virtual/.test(a.type) && gps ? '<p class="muted" style="margin-top:.8rem">This was a virtual ride, so the route is where the app placed it on the map.</p>' : ''}<div class="big">${nums.map(([l, v]) => `<div><small>${l}</small><span class="num">${v}</span></div>`).join('')}</div><p class="did">${insight(a)}</p>
-${s ? `<div class="head"><h2>${gps ? 'Along the way' : 'During the session'}</h2><div class="seg" id="axis" role="group" aria-label="Chart axis"><button data-v="distance" aria-pressed="${s.distance?.at(-1) > 0}">Distance</button><button data-v="time" aria-pressed="${!(s.distance?.at(-1) > 0)}">Time</button></div></div><div class="part" id="part" aria-live="polite"></div><div class="lanes"></div>` : `<p class="note">${MISSING[x.missing]}</p>`}
+<div class="${gps ? 'panel' : 'wrap'}"${gps ? ' tabindex="0" role="region" aria-label="Activity stats"' : ''}>${gps ? top : ''}${/virtual/.test(a.type) && gps ? '<p class="muted" style="margin-top:.8rem">This was a virtual ride, so the route is where the app placed it on the map.</p>' : ''}<section class="${gps ? '' : 'block'}"><div class="big">${nums.map(([l, v]) => `<div><small>${l}</small><span class="num">${v}</span></div>`).join('')}</div><p class="did">${insight(a)}</p></section>
+${s ? `<section class="${gps ? '' : 'block'}"><div class="head"><h2>${gps ? 'Along the way' : 'During the session'}</h2><div class="seg" id="axis" role="group" aria-label="Chart axis"><button data-v="distance" aria-pressed="${s.distance?.at(-1) > 0}">Distance</button><button data-v="time" aria-pressed="${!(s.distance?.at(-1) > 0)}">Time</button></div></div><div class="part" id="part" aria-live="polite"></div><div class="lanes"></div></section>` : `<p class="note">${MISSING[x.missing]}</p>`}
 <div class="cols"><div id="tables"></div><div>${
     zt
-      ? `<section><h2>Heart rate zones</h2><div style="margin-top:.7rem">${z
+      ? `<section class="block"><h2>Heart rate zones</h2><div style="margin-top:.7rem">${z
           .map(
             (v, i) =>
               `<div class="z"><span>${names[i]}<br><small>${!f ? '' : i < 4 ? `${f[i]} to ${f[i + 1] - 1}` : `${f[i]} and up`}</small></span><div class="bar"><span style="width:${(v / Math.max(...z)) * 100}%;background:${ZONE[i]}"></span></div><span><b>${v < 60 ? `${Math.round(v)} s` : hm(v)}</b> <small>${Math.round((v / zt) * 100)}%</small></span></div>`,
@@ -845,7 +845,7 @@ ${s ? `<div class="head"><h2>${gps ? 'Along the way' : 'During the session'}</h2
           .reverse()
           .join('')}</div></section>`
       : ''
-  }${Object.keys(x.curve || {}).length > 3 ? `<section><h2>Best power</h2><p class="muted" style="margin:.3rem 0 .8rem">The most watts you held for each length of time.</p>${curve(x.curve)}</section>` : ''}</div></div>${a.sid ? `<p class="source"><a href="https://www.strava.com/activities/${a.sid}" target="_blank" rel="noopener">View on Strava</a></p>` : ''}</div>`
+  }${Object.keys(x.curve || {}).length > 3 ? `<section class="block"><h2>Best power</h2><p class="muted" style="margin:.3rem 0 .8rem">The most watts you held for each length of time.</p>${curve(x.curve)}</section>` : ''}</div></div>${a.sid ? `<p class="source"><a href="https://www.strava.com/activities/${a.sid}" target="_blank" rel="noopener">View on Strava</a></p>` : ''}</div>`
   $('h1', root).focus({ preventScroll: true })
   const bySpeed = (rows, i) => {
     const m = Math.max(...rows.map(r => r.average_speed || 0))
@@ -919,6 +919,7 @@ ${s ? `<div class="head"><h2>${gps ? 'Along the way' : 'During the session'}</h2
   }
   if (tabs.length) {
     let n = 0
+    T.classList.add('block')
     T.innerHTML = `<div class="seg" id="which" role="group" aria-label="Table">${tabs.map(([l], i) => `<button data-v="${i}" aria-pressed="${!i}">${l}</button>`).join('')}</div><div class="scroll"></div>`
     table(0)
     onSeg($('#which'), v => {
