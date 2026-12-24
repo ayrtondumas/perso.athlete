@@ -57,7 +57,7 @@ function frame(list, w, h, o) {
   return { svg, x, y, L, R, B, base: h - B }
 }
 const span = (list, o, zero) => {
-  const v = list.flatMap(r => [r.v, r.lo, r.hi]).filter(v => v != null)
+  const v = list.flatMap(r => [r.v, r.lo, r.hi, r.goal]).filter(v => v != null)
   if (o.goal) v.push(o.goal)
   if (!v.length) v.push(0, 1)
   const lo = zero ? 0 : Math.min(...v),
@@ -112,7 +112,14 @@ export const bars = (el, list, o = {}) =>
       slot = (w - f.L - f.R) / list.length,
       width = Math.max(1, Math.min(24, slot - Math.max(1, Math.min(6, slot * 0.3)))),
       fmt = o.fmt || int
+    const stairs = name => list.map((r, i) => `${f.x(i) - slot / 2} ${f.y(r[name])}L${f.x(i) + slot / 2} ${f.y(r[name])}`),
+      ranged = list[0]?.goal != null
     let svg = f.svg
+    if (ranged)
+      svg += `<path d="M${stairs('hi').join('L')}L${list
+        .map((r, i) => `${f.x(i) + slot / 2} ${f.y(r.lo)}L${f.x(i) - slot / 2} ${f.y(r.lo)}`)
+        .reverse()
+        .join('L')}Z" fill="var(--mountain)" fill-opacity=".2"/>`
     list.forEach((r, i) => {
       if (r.v == null) return
       const parts = (r.parts || [{ v: r.v, c: o.color }]).filter(p => p.v > 0)
@@ -124,6 +131,8 @@ export const bars = (el, list, o = {}) =>
         svg += bar(f.x(i) - width / 2, high, width, low - high - gap, p.c, k === parts.length - 1)
       })
     })
+    if (ranged)
+      svg += `<path d="M${stairs('goal').join('L')}" fill="none" stroke="var(--text)" stroke-width="1.5" stroke-dasharray="5 4"/>`
     if (o.goal)
       svg += `<line x1="${f.L}" x2="${w - f.R}" y1="${f.y(o.goal)}" y2="${f.y(o.goal)}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 4"/>`
     return {
@@ -139,6 +148,7 @@ export const bars = (el, list, o = {}) =>
             : [
                 `${o.week ? 'Week of ' : ''}${day(r.d)}`,
                 fmt(r.v),
+                ...(ranged ? [`Target ${fmt(r.goal)}, too much above ${fmt(r.hi)}`] : []),
                 ...(r.parts || []).filter(p => p.v > 0).map(p => `${p.l}: ${fmt(p.v)}`),
               ].join('\n'),
       })),
