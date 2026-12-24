@@ -26,6 +26,7 @@ h2 { font-size: 1.6rem; }
 .narrow { max-width: 26rem; }
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; width: 100%; }
 .card p { color: var(--muted); }
+.card p a { color: var(--text); text-underline-offset: 0.2em; }
 .tag { padding: 0.15rem 0.7rem; border-radius: 999px; background: #f1eaf5; font-size: 0.85rem; }
 .tag.on { background: #d5efdf; color: #14532d; }
 

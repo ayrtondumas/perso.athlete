@@ -4,6 +4,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 import pytest
 
 from athlete.app import SESSION_SECONDS, App
+from athlete.garmin import Garmin
 from athlete.oauth import Google, OAuthError, Strava
 from athlete.security import Signer, encode
 
@@ -49,6 +50,17 @@ class FakePost:
         if isinstance(answer, Exception):
             raise answer
         return answer
+
+
+class FakeVault:
+    def __init__(self):
+        self.values = {}
+
+    def save(self, user_id, name, value):
+        self.values[user_id, name] = value
+
+    def delete(self, user_id, name):
+        self.values.pop((user_id, name), None)
 
 
 class Browser:
@@ -98,6 +110,11 @@ def post():
 
 
 @pytest.fixture
+def vault():
+    return FakeVault()
+
+
+@pytest.fixture
 def parameters():
     values = {
         "/clients/google/client_id": "google-id",
@@ -114,10 +131,10 @@ def signer(clock):
 
 
 @pytest.fixture
-def browser(store, signer, post, parameters, clock):
+def browser(store, signer, post, vault, parameters, clock):
     google = Google(parameters.__getitem__, f"{BASE_URL}/auth/google/callback", clock, post)
     strava = Strava(parameters.__getitem__, f"{BASE_URL}/strava/callback", clock, post)
-    return Browser(App(BASE_URL, store, signer, google, strava, clock))
+    return Browser(App(BASE_URL, store, signer, google, strava, Garmin(vault, post), clock))
 
 
 @pytest.fixture

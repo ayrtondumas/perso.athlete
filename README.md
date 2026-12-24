@@ -5,7 +5,7 @@ Health and fitness tracker on `athlete.tonton.company`. For now: sign-in, and co
 - Anyone can sign in with Google. Each account only sees its own data.
 - To also use an email and password, sign in with Google once, then set one from the `Password` page.
 - Strava is connected with OAuth2 and read-only scopes. Tokens stay in DynamoDB and never reach the browser.
-- Garmin Connect needs Garmin's approval for API access, so it is not available yet.
+- Garmin Connect uses each person's own Personal API key, pasted on the home page. Garmin checks it, then it is saved under `/athlete/users/<user id>/garmin` in SSM and never reaches the browser again.
 
 ## Setup
 
@@ -15,6 +15,7 @@ SSM parameters in `eu-north-1`, read at runtime:
 |---|---|
 | `/clients/google/client_id`, `/clients/google/secret` | Google OAuth client, shared between apps |
 | `/clients/strava/client_id`, `/clients/strava/secret` | Strava API application, shared with `perso.ayride` |
+| `/athlete/users/<user id>/garmin` | Garmin keys, written by the app |
 | `/athlete/session-secret` | Signs login cookies, created by `scripts/create-parameters.sh` |
 
 - Google redirect URI: `https://athlete.tonton.company/auth/google/callback`

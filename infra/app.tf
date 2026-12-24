@@ -73,6 +73,11 @@ data "aws_iam_policy_document" "app" {
       "arn:aws:ssm:${var.region}:${var.account_id}:parameter/clients/strava/*",
     ]
   }
+
+  statement {
+    actions   = ["ssm:PutParameter", "ssm:DeleteParameter"]
+    resources = ["arn:aws:ssm:${var.region}:${var.account_id}:parameter/athlete/users/*"]
+  }
 }
 
 resource "aws_iam_role" "app" {
