@@ -5,6 +5,7 @@ KINDS = {"road", "gravel", "run", "hike", "ski"}
 MOST_PLANS = 200
 MOST_POINTS = 500
 NAME_LENGTH = 80
+LINE_LENGTH = 6000
 
 
 class InvalidPlan(ValueError):
@@ -29,8 +30,10 @@ def _clean(text: str) -> dict:
             "points": points,
             "distance": max(0, int(plan["distance"])),
             "up": max(0, int(plan["up"])),
+            "line": str(plan.get("line") or ""),
         }
-        valid = cleaned["kind"] in KINDS and re.fullmatch(r"[0-9a-f-]{36}", cleaned["id"])
+        drawable = re.fullmatch(rf"[?-~]{{0,{LINE_LENGTH}}}", cleaned["line"])
+        valid = drawable and cleaned["kind"] in KINDS and re.fullmatch(r"[0-9a-f-]{36}", cleaned["id"])
     except (KeyError, TypeError, ValueError, OverflowError) as error:
         raise InvalidPlan("This route could not be read") from error
     if not valid or not 2 <= len(points) <= MOST_POINTS:

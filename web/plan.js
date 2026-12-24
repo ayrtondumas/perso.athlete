@@ -1,8 +1,8 @@
 import { GeolocateControl, LngLatBounds, Map as Globe, Marker, NavigationControl } from 'maplibre-gl'
 import { SLOPE, TERRAIN, charts, ramp, sat } from './activity.js'
 import { calm, clamp, decode } from './canvas.js'
-import { $, activities, esc, hm, int, km, onSeg } from './lib.js'
-import { KINDS, climbs, gpx, leg, pace, places, profile, timing } from './plan-data.js'
+import { $, activities, esc, hm, int, km, onSeg, route } from './lib.js'
+import { KINDS, climbs, gpx, leg, pace, places, profile, shape, timing } from './plan-data.js'
 
 const PATHS = 'https://tiles.openfreemap.org/planet'
 const FONTS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf'
@@ -37,7 +37,7 @@ const SAC = [
 
 const line = coordinates => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } })
 const collection = features => ({ type: 'FeatureCollection', features })
-const blank = () => ({ id: null, name: '', kind: 'hike', points: [] })
+const blank = () => ({ id: null, name: '', kind: 'hike', points: [], dirty: false })
 
 let plan = blank(),
   past = [],
@@ -47,8 +47,11 @@ let plan = blank(),
   flat = false,
   slopes = true,
   shown = null,
-  view = null
+  view = null,
+  editing = false,
+  loading = null
 
+const lineOf = p => p.line || shape(p.points.map(q => q.at))
 const remember = () => localStorage.setItem(DRAFT, JSON.stringify(plan))
 const restore = () => {
   try {
@@ -65,15 +68,16 @@ const PAGE = `<div class="mapbox"><div id="planmap"></div>
 <button class="btn" id="slopes" aria-pressed="true" hidden>Slopes over 30°</button>
 <form id="search" role="search"><input type="search" placeholder="Find a place" aria-label="Find a place" autocomplete="off"><div id="places" hidden></div></form></div>
 <p class="hint" id="hint" role="status" hidden></p></div>
-<div class="panel plan" tabindex="0" role="region" aria-label="Your route">
+<div class="panel plan" id="routes" tabindex="0" role="region" aria-label="Your routes"></div>
+<div class="panel plan" id="editor" tabindex="0" role="region" aria-label="Edit a route" hidden>
+<div class="head"><a class="btn" href="#map">All routes</a><span id="said" role="status"></span></div>
 <input id="name" aria-label="Route name" placeholder="Name this route" maxlength="80">
 <div class="seg" id="kind" role="group" aria-label="Activity">${Object.entries(KINDS)
   .map(([k, { label }]) => `<button data-v="${k}">${label}</button>`)
   .join('')}</div>
 <div class="tools"><button class="btn" data-do="undo">Undo</button><button class="btn" data-do="redo">Redo</button><button class="btn" data-do="loop">Back to start</button><button class="btn" data-do="return">Out and back</button><button class="btn" data-do="reverse">Reverse</button><button class="btn" data-do="clear">Clear</button></div>
 <div id="stats"></div>
-<div class="tools end"><button class="btn go" data-do="save">Save route</button><button class="btn" data-do="gpx">Download GPX</button><button class="btn" data-do="new">New route</button><span id="said" role="status"></span></div>
-<section id="saved"></section></div>`
+<div class="tools end"><button class="btn go" data-do="save">Save route</button><button class="btn" data-do="gpx">Download GPX</button></div></div>`
 
 function start() {
   const recent = activities.find(a => a.line)
@@ -93,7 +97,7 @@ function world(root) {
   })
   const phone = () => innerWidth < 860
   const room = () => {
-    const panel = $('.panel', root)
+    const panel = $('.panel:not([hidden])', root)
     map.setPadding({
       top: phone() ? 100 : 110,
       left: 0,
@@ -241,9 +245,12 @@ function world(root) {
   function mine() {
     if (!ready) return
     const { types } = KINDS[plan.kind],
-      lines = activities.filter(a => a.line && types.test(a.type)).map(a => line(decode(a.line)))
+      lines = editing
+        ? activities.filter(a => a.line && types.test(a.type)).map(a => line(decode(a.line)))
+        : saved.map(p => ({ ...line(decode(lineOf(p))), properties: { id: p.id } }))
+    map.setPaintProperty('mine', 'line-width', editing ? 3 : 5)
     map.getSource('mine').setData(collection(lines))
-    const winter = plan.kind === 'ski'
+    const winter = editing && plan.kind === 'ski'
     map.setLayoutProperty('tours', 'visibility', winter ? 'visible' : 'none')
     map.setLayoutProperty('steep', 'visibility', winter && slopes ? 'visible' : 'none')
     $('#slopes', root).hidden = !winter
@@ -252,7 +259,7 @@ function world(root) {
   let pins = []
   function markers() {
     for (const pin of pins) pin.remove()
-    pins = plan.points.map(({ at }, i) => {
+    pins = (editing ? plan.points : []).map(({ at }, i) => {
       const end = i === plan.points.length - 1,
         element = document.createElement('button')
       element.type = 'button'
@@ -354,16 +361,27 @@ function world(root) {
       })
   })
   map.on('click', e => {
+    if (!editing) {
+      const { x, y } = e.point,
+        found = map.queryRenderedFeatures(
+          [
+            [x - 8, y - 8],
+            [x + 8, y + 8],
+          ],
+          { layers: ['mine'] },
+        )[0]
+      if (found && leave(found.properties.id)) location.hash = `map/${found.properties.id}`
+      return
+    }
     if (!grabbing)
       change(points => {
         points.push({ at: e.lngLat.toArray(), direct: !follow })
       })
   })
-  map.getCanvas().style.cursor = 'crosshair'
 
   const hint = () => {
     const e = $('#hint', root)
-    e.hidden = map.getZoom() >= 12
+    e.hidden = !editing || map.getZoom() >= 12
     e.textContent = 'Zoom in to see the paths'
   }
   map.on('zoomend', hint)
@@ -376,6 +394,13 @@ function world(root) {
     pin,
     part: range => map.getSource('part').setData(range ? line(shown.points.slice(range.i, range.j + 1)) : collection([])),
     waiting: points => ready && map.getSource('wait').setData(points.length > 1 ? line(points) : collection([])),
+    highlight: p => ready && map.getSource('part').setData(p ? line(decode(lineOf(p))) : collection([])),
+    mode: () => {
+      map.getCanvas().style.cursor = editing ? 'crosshair' : ''
+      room()
+      hint()
+      mine()
+    },
     turn: () => {
       relief()
       map.easeTo({ pitch: flat ? 0 : 55, bearing: flat ? 0 : -15, duration: calm ? 0 : 900 })
@@ -399,11 +424,13 @@ function change(edit) {
   const points = [...plan.points]
   edit(points)
   plan.points = points
+  plan.dirty = true
   trace()
 }
 
 let turn = 0
 async function trace() {
+  if (!editing) return
   remember()
   const mineNow = ++turn,
     { points, kind } = plan
@@ -549,35 +576,75 @@ function sheet() {
   if (!view) return
   $('#name', view.root).value = plan.name
   for (const b of $('#kind', view.root).children) b.setAttribute('aria-pressed', b.dataset.v === plan.kind)
-  $('#saved', view.root).innerHTML = saved.length
-    ? `<h2>Saved routes</h2>${saved.map(p => `<p class="kind"><button data-open="${esc(p.id)}"${p.id === plan.id ? ' aria-current="true"' : ''}>${esc(p.name)}</button><span><small>${KINDS[p.kind]?.label || ''}, ${km(p.distance)}, ${int(p.up)} m</small> <button data-delete="${esc(p.id)}" aria-label="Delete ${esc(p.name)}">Delete</button></span></p>`).join('')}`
-    : ''
+}
+
+const row = p =>
+  `<div class="route-row"><a href="#map/${esc(p.id)}" data-row="${esc(p.id)}"><span class="pic">${route({ line: lineOf(p), sport: KINDS[p.kind].sport }, 92, 60, 6)}</span><span><b>${esc(p.name)}</b><small>${KINDS[p.kind].label}, ${km(p.distance)}, ${int(p.up)} m up</small></span></a><button data-delete="${esc(p.id)}" aria-label="Delete ${esc(p.name)}">Delete</button></div>`
+
+function listing(text = '') {
+  if (!view) return
+  const draft = plan.dirty && plan.points.length
+  $('#routes', view.root).innerHTML =
+    `<div class="head"><h1>Your routes</h1><button class="btn go" data-do="new">+ New route</button></div>
+${text ? `<p class="note warn">${text}</p>` : ''}${draft ? `<p class="note">You have ${plan.id ? `unsaved changes to ${esc(plan.name)}` : 'an unsaved route'}. <a href="#map/${plan.id || 'new'}">Continue</a></p>` : ''}
+${saved.length ? saved.map(row).join('') : loading ? '<p class="muted">Loading your routes</p>' : text ? '' : '<p class="muted">No saved routes yet. Press + New route to draw your first one.</p>'}`
+}
+
+const leave = id =>
+  !plan.dirty || !plan.points.length || plan.id === id || confirm('You have an unsaved route. Leave it and lose the changes?')
+
+function enter(id) {
+  if (id && id !== 'new' && id !== plan.id) {
+    const found = saved.find(p => p.id === id)
+    if (!found && loading) return loading.then(() => view && location.hash === `#map/${id}` && enter(id))
+    if (!found) return location.replace('#map')
+    plan = { ...blank(), ...structuredClone(found) }
+    past = []
+    future = []
+  }
+  if (id === 'new' && plan.id) plan = { ...blank(), kind: plan.kind }
+  turn++
+  shown = null
+  editing = Boolean(id)
+  for (const [name, off] of [
+    ['#routes', editing],
+    ['#editor', !editing],
+    ['#follow', !editing],
+  ])
+    $(name, view.root).hidden = off
+  $('.panel:not([hidden])', view.root).scrollTop = 0
+  view.world.mode()
+  view.world.waiting([])
+  say('')
+  if (editing) {
+    sheet()
+    draw()
+    trace()
+    if (plan.points.length > 1) view.world.fit(plan.points.map(p => p.at))
+  } else {
+    draw()
+    listing()
+    everything()
+  }
+}
+
+function everything() {
+  const all = saved.flatMap(p => decode(lineOf(p)))
+  if (all.length) view.world.fit(all)
 }
 
 async function send(path, fields) {
   const answer = await fetch(path, fields && { method: 'POST', body: new URLSearchParams(fields) })
   if (answer.status === 401) location.assign('/login')
   if (!answer.ok) throw new Error(`Saving failed: ${answer.status}`)
-  saved = (await answer.json()).plans
-  sheet()
-}
-
-function load(next) {
-  plan = { ...blank(), ...next }
-  past = []
-  future = []
-  shown = null
-  say('')
-  sheet()
-  view?.world.mine()
-  if (plan.points.length) view?.world.fit(plan.points.map(p => p.at))
-  trace()
+  saved = (await answer.json()).plans.filter(p => KINDS[p.kind])
 }
 
 const ACTIONS = {
   undo: () => {
     future.push(plan.points)
     plan.points = past.pop()
+    plan.dirty = true
     trace()
   },
   redo: () => {
@@ -606,7 +673,14 @@ const ACTIONS = {
     change(points => {
       points.length = 0
     }),
-  new: () => load({ kind: plan.kind }),
+  new: () => {
+    if (!leave()) return
+    plan = { ...blank(), kind: plan.kind }
+    past = []
+    future = []
+    remember()
+    location.hash = 'map/new'
+  },
   gpx: () => {
     const name = plan.name || 'Route',
       link = document.createElement('a')
@@ -618,25 +692,35 @@ const ACTIONS = {
   save: async () => {
     if (!shown?.points) return
     plan.name ||= `${KINDS[plan.kind].label}, ${km(shown.distance.at(-1))}`
+    const fresh = !plan.id
     plan.id ||= crypto.randomUUID()
-    remember()
     say('Saving')
     try {
       await send('/api/plans', {
-        plan: JSON.stringify({ ...plan, distance: Math.round(shown.distance.at(-1)), up: Math.round(shown.up) }),
+        plan: JSON.stringify({
+          ...plan,
+          distance: Math.round(shown.distance.at(-1)),
+          up: Math.round(shown.up),
+          line: shape(shown.coords),
+        }),
       })
+      plan.dirty = false
+      remember()
+      sheet()
+      history.replaceState(null, '', `#map/${plan.id}`)
       say('Saved')
     } catch {
+      if (fresh) plan.id = null
       say('It couldn’t be saved. Your route is kept in this browser, so try again.')
     }
     buttons()
   },
 }
 
-export function openPlan(root) {
-  if (view) return
-  restore()
+export function openMap(root, id) {
   document.body.classList.add('mapfull', 'planning')
+  if (view) return enter(id)
+  restore()
   root.innerHTML = PAGE
   view = { root, plot: null, world: null }
   try {
@@ -655,6 +739,7 @@ export function openPlan(root) {
   })
   onSeg($('#kind', root), v => {
     plan.kind = v
+    plan.dirty = true
     view.world.mine()
     draw()
     trace()
@@ -666,20 +751,29 @@ export function openPlan(root) {
     for (const b of $(id, root).children) b.setAttribute('aria-pressed', b.dataset.v === value)
   $('#name', root).oninput = e => {
     plan.name = e.target.value.trim()
+    plan.dirty = true
     remember()
   }
   root.onclick = e => {
-    const { do: action, open, delete: gone } = e.target.dataset
+    const { do: action, delete: gone } = e.target.dataset,
+      id = e.target.closest('[data-row]')?.dataset.row
     if (action) ACTIONS[action]()
-    if (open) load(structuredClone(saved.find(p => p.id === open)))
+    if (id && !leave(id)) e.preventDefault()
     if (gone && confirm('Delete this saved route?'))
       send('/api/plans/delete', { id: gone })
         .then(() => {
-          if (plan.id === gone) plan.id = null
-          remember()
-          buttons()
+          if (plan.id === gone) {
+            plan = blank()
+            remember()
+          }
+          listing()
+          view?.world.highlight(null)
+          view?.world.mine()
         })
-        .catch(() => say('It couldn’t be deleted. Try again in a moment.'))
+        .catch(() => listing('It couldn’t be deleted. Try again in a moment.'))
+  }
+  root.onpointerover = e => {
+    if (!editing) view?.world.highlight(saved.find(p => p.id === e.target.closest('[data-row]')?.dataset.row))
   }
   $('#slopes', root).onclick = e => {
     slopes = !slopes
@@ -713,18 +807,28 @@ export function openPlan(root) {
   $('#search input', root).oninput = () => {
     box.hidden = true
   }
-  sheet()
-  if (plan.points.length > 1) view.world.fit(plan.points.map(p => p.at))
-  trace()
-  send('/api/plans').catch(() => say('Your saved routes didn’t load.'))
+  let problem = ''
+  loading = send('/api/plans')
+    .catch(() => {
+      problem = 'Your saved routes didn’t load. Try again in a moment.'
+    })
+    .then(() => {
+      loading = null
+      if (!view || editing) return
+      listing(problem)
+      view.world.mine()
+      everything()
+    })
+  enter(id)
 }
 
-export function closePlan() {
+export function closeMap() {
   if (!view) return
   turn++
   view.plot?.end()
   view.world.end()
   view.root.innerHTML = ''
   view = null
+  editing = false
   document.body.classList.remove('planning')
 }

@@ -284,3 +284,25 @@ export async function places(text) {
 const xml = text => text.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 export const gpx = (name, { points, altitude }) =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="athlete.tonton.company" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${xml(name)}</name></metadata><trk><name>${xml(name)}</name><trkseg>\n${points.map(([lng, lat], i) => `<trkpt lat="${lat.toFixed(6)}" lon="${lng.toFixed(6)}"><ele>${altitude[i].toFixed(1)}</ele></trkpt>`).join('\n')}\n</trkseg></trk></gpx>\n`
+
+// A route's shape for the list: at most 300 points, in the same encoding as Strava's lines.
+export function shape(coords) {
+  const step = Math.max(1, Math.ceil(coords.length / 300)),
+    kept = coords.filter((_, i) => i % step === 0 || i === coords.length - 1)
+  let text = '',
+    before = [0, 0]
+  for (const [lng, lat] of kept) {
+    const now = [Math.round(lat * 1e5), Math.round(lng * 1e5)]
+    now.forEach((v, i) => {
+      let left = (v - before[i]) << 1
+      if (left < 0) left = ~left
+      while (left >= 32) {
+        text += String.fromCharCode((32 | (left & 31)) + 63)
+        left >>= 5
+      }
+      text += String.fromCharCode(left + 63)
+    })
+    before = now
+  }
+  return text
+}
