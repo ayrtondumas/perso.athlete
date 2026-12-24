@@ -1,5 +1,6 @@
 import { $, $$, SPORTS, activities, avg, data, day, esc, filter, hm, int, km, onSeg, route, title } from './lib.js'
 import { calm, clamp, decode } from './canvas.js'
+import { FONTS, FRANCE, PATHS, PEAKS, SWITZERLAND, coarse } from './ground.js'
 import { Map as Globe, Marker, NavigationControl, LngLatBounds } from 'maplibre-gl'
 
 const HUE = { ride: '#a98be8', run: '#ff9a57', swim: '#54b6f0', mountain: '#4fd394', other: '#b7afbd' }
@@ -184,6 +185,7 @@ export const TERRAIN = {
 }
 export const sat = {
   version: 8,
+  glyphs: FONTS,
   sources: {
     world: {
       type: 'raster',
@@ -192,18 +194,14 @@ export const sat = {
       maxzoom: 14,
       attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX, Copernicus Sentinel data 2016',
     },
-    swiss: {
-      type: 'raster',
-      tiles: ['https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg'],
-      tileSize: 256,
-      maxzoom: 19,
-      bounds: [5.95, 45.81, 10.5, 47.81],
-      attribution: '© swisstopo',
-    },
+    'france-far': coarse(FRANCE),
+    france: FRANCE,
+    'swiss-far': coarse(SWITZERLAND),
+    swiss: SWITZERLAND,
   },
   layers: [
     { id: 'world', type: 'raster', source: 'world' },
-    { id: 'swiss', type: 'raster', source: 'swiss' },
+    ...['swiss-far', 'swiss', 'france-far', 'france'].map(id => ({ id, type: 'raster', source: id })),
   ],
 }
 
@@ -297,6 +295,8 @@ function globe(a, pts, tint, onPick) {
       layout: round,
       paint: { 'line-width': 5, 'line-gradient': gradient() },
     })
+    map.addSource('paths', PATHS)
+    map.addLayer(PEAKS)
     if (first) {
       first = false
       view(1600)

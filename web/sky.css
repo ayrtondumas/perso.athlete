@@ -1949,3 +1949,17 @@ progress {
     top: 4rem;
   }
 }
+.topo .panel {
+  background: color-mix(in srgb, var(--background) 93%, transparent);
+}
+@media (min-width: 861px) {
+  .mapfull:not(.planning) #bare {
+    top: 5rem;
+  }
+  .mapfull:not(.planning) .maplibregl-ctrl-top-right {
+    top: 4rem;
+  }
+  .mapfull:not(.planning, .bare) .mapbox .over {
+    max-width: calc(100% - var(--panel) - 14rem);
+  }
+}
