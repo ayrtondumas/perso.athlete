@@ -24,7 +24,16 @@ const fitNow = fit.at(-1).v,
   recent = fit.slice(-182),
   peak = recent.reduce((a, b) => (b.v > a.v ? b : a)),
   yearAgo = fit.find(r => r.d === plus(today, -365)),
-  target = Math.max(60, Math.round((fitNow * 7 * 1.3) / 5) * 5)
+  fitOn = Object.fromEntries(fit.map(r => [r.d, r.v])),
+  five = v => Math.round(v / 5) * 5
+// What suits a week depends on the fitness built before its Monday: the same load keeps it, half as much again is too much.
+const rangeOf = monday => {
+  const week = (fitOn[plus(monday, -1)] ?? 0) * 7,
+    goal = Math.max(60, five(week * 1.3))
+  return { lo: five(week), goal, hi: Math.max(five(week * 1.5), five(goal * 1.15)) }
+}
+const thisMonday = plus(today, -((noon(today).getDay() + 6) % 7)),
+  { goal: target, hi: ceiling } = rangeOf(thisMonday)
 const plan = [{ d: today, v: fitNow }]
 for (let i = 1, v = fitNow; i <= 56; i++) {
   v += ((target * 1.1 ** Math.floor((i - 1) / 7)) / 7 - v) / 42
@@ -190,6 +199,8 @@ export {
   peak,
   yearAgo,
   target,
+  ceiling,
+  rangeOf,
   plan,
   signals,
   known,
