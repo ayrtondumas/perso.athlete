@@ -1,8 +1,8 @@
-import { $, $$, GET, activities, at, avg, chart, data, day, days, ftpOn, hm, int, km, last, onSeg, tried } from './lib.js'
+import { $, $$, activities, at, avg, chart, data, day, days, ftpOn, hm, int, km, last, onSeg, tried } from './lib.js'
 import * as C from './coach.js'
 import { bars, line as lineChart } from './charts.js'
-import { loadChart, loadSection } from './load.js'
-import { calm, clamp, mix, point, stage } from './canvas.js'
+import { loadChart, myWeekSection, trainingLoad } from './load.js'
+import { clamp, point, stage } from './canvas.js'
 import { paint } from './theme.js'
 import { POWER, zoneText } from './zones.js'
 
@@ -22,17 +22,6 @@ const line = []
     line.push({ d, fit: slow, tired: fast, share: slow > 5 ? ((slow - fast) / slow) * 100 : 0 })
   }
 }
-const today = line.at(-1),
-  next = today.share,
-  after = n => {
-    let s = today.fit,
-      f = today.tired
-    return Array.from({ length: n }, (_, i) => {
-      s *= 41 / 42
-      f *= 6 / 7
-      return { d: C.plus(C.today, i + 1), share: ((s - f) / s) * 100 }
-    })
-  }
 const BANDS = [
   [25, 999, 'Losing fitness', 'You’re very rested, but fitness is slipping away.', 'var(--l-altitude)'],
   [5, 25, 'Fresh', 'Rested. A good moment for a race or a hard test.', 'var(--l-speed)'],
@@ -42,87 +31,14 @@ const BANDS = [
 ]
 const band = v => BANDS.find(b => v >= b[0]) || BANDS.at(-1)
 
-const week = n => sum(Array.from({ length: n }, (_, i) => C.loads[C.plus(C.today, -i)] || 0)) / n
-const ratio = week(28) ? week(7) / week(28) : 0
-const lately = (g, n, skip = 0) => {
-  const v = days
-    .slice(days.length - n - skip, days.length - skip || undefined)
-    .map(g)
-    .filter(v => v != null)
-  return v.length ? avg(v) : null
-}
-const nights = g => {
-  const n = days.slice(-7).filter(d => g(d) != null).length
-  return n && n < 4 ? ` Based on only ${n} of the last 7 nights.` : ''
-}
-const hrv = [lately(GET.hrv, 7), lately(GET.hrv, 60, 7)],
-  pulse = [lately(GET.rhr, 7), lately(GET.rhr, 60, 7)],
-  sleep = lately(GET.slept, 7)
-const grade = (v, watch, high) => (v == null ? null : v >= high ? 2 : v >= watch ? 1 : 0)
-const risks = [
-  [
-    'Tiredness against fitness',
-    `${sign(next)}%`,
-    grade(-next, 20, 30),
-    `Fatigue ${int(today.tired)}, fitness ${int(today.fit)}. Below −30% is too much.`,
-  ],
-  [
-    'This week against your month',
-    `${ratio.toFixed(1)}×`,
-    grade(ratio, 1.3, 1.5),
-    'Your daily load over 7 days, compared with 28. Above 1.5× is a sudden jump.',
-  ],
-  ['Days in a row', C.streak, grade(C.streak, 3, 6), 'Training days without a rest day.'],
-  [
-    'Heart rate variability',
-    hrv[0] && hrv[1] ? `${sign((hrv[0] / hrv[1] - 1) * 100)}%` : null,
-    hrv[0] && hrv[1] ? grade(1 - hrv[0] / hrv[1], 0.08, 0.15) : null,
-    `Last 7 days against the 2 months before. A drop can mean you’re not recovering.${nights(GET.hrv)}`,
-  ],
-  [
-    'Resting heart rate',
-    pulse[0] && pulse[1] ? `${sign(pulse[0] - pulse[1])} bpm` : null,
-    pulse[0] && pulse[1] ? grade(pulse[0] - pulse[1], 3, 6) : null,
-    `Last 7 days against the 2 months before. A rise can mean tired or ill.${nights(GET.rhr)}`,
-  ],
-  [
-    'Sleep',
-    sleep ? hm(sleep) : null,
-    sleep ? grade(25200 - sleep, 1, 3600) : null,
-    `Average over the last 7 days. Aim for 7 h or more.${nights(GET.slept)}`,
-  ],
-]
-const known = risks.filter(r => r[2] != null),
-  score = sum(known.map(r => r[2])),
-  worst = Math.max(...known.map(r => r[2]))
-const level = score >= 5 || known.filter(r => r[2] === 2).length > 1 ? 2 : score >= 2 || worst === 2 ? 1 : 0
-const LEVEL = ['Low', 'Moderate', 'High'],
-  TAG = ['good', 'warn', 'high'],
-  SIGN = ['OK', 'Watch', 'Too much']
-const room = Math.max(0, ((1.3 * today.fit * 41) / 42 - (today.tired * 6) / 7) / (1 / 7 - 1.3 / 42)),
-  easyHour = 40,
-  minutes = Math.round(((room / easyHour) * 60) / 5) * 5
-const rested = next < -10 ? after(21).find(r => r.share >= -10) : null,
-  fresh = next < 5 ? after(28).find(r => r.share >= 5) : null
-const advice =
-  level === 2
-    ? 'Rest for a day or two before you train hard again.'
-    : C.streak > 2
-      ? 'Take tomorrow off, or keep it very easy.'
-      : level === 1
-        ? 'Keep your next session easy.'
-        : 'You have room to train.'
-
 const ftp = ftpOn(C.today),
-  kg = last(GET.weight) || (data.weight ? { v: data.weight } : null),
-  wkg = ftp && kg ? ftp.w / kg.v : null
+  kg = last(d => d.weight) || (data.weight ? { v: data.weight } : null)
 const trendFtp = []
 for (let i = 270; i >= 0; i -= 7) {
   const d = C.plus(C.today, -i),
     f = ftpOn(d)
   trendFtp.push({ d, v: f?.w ?? null, f })
 }
-const before = trendFtp.reduce((a, b) => ((b.v || 0) > (a.v || 0) ? b : a))
 const best = (from, to) =>
   Object.fromEntries(
     [5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600].map(s => [
@@ -136,13 +52,6 @@ const vo2 = {
   run: days.filter(d => d.vo2_run).map(d => ({ d: d.d, v: d.vo2_run })),
   bike: days.filter(d => d.vo2_bike).map(d => ({ d: d.d, v: d.vo2_bike })),
 }
-const vNow = [
-  ['Running', vo2.run.at(-1)],
-  ['Cycling', vo2.bike.at(-1)],
-].filter(v => v[1])
-const newest = vNow.map(v => v[1]).reduce((a, b) => (!a || b.d > a.d ? b : a), null),
-  top = [...vo2.run, ...vo2.bike].reduce((a, b) => (!a || b.v > a.v ? b : a), null)
-
 const mixWeeks = Array.from({ length: 12 }, (_, i) => {
   const from = C.plus(C.mon, -7 * (11 - i)),
     to = C.plus(from, 6),
@@ -222,8 +131,6 @@ const grid = (lo, hi, step, y, L, w, f = int) => {
 }
 const path = p => (p.length ? `M${p.map(q => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('L')}` : '')
 const dot = (px, py, c, r = 5) => `<circle cx="${px}" cy="${py}" r="${r}" fill="${c}" stroke="var(--page)" stroke-width="2"/>`
-const row = ([l, v, g]) =>
-  `<li><span><b>${l}</b></span><b class="num">${v ?? '–'}</b><span class="tag ${g == null ? '' : TAG[g]}">${g == null ? 'No data' : SIGN[g]}</span></li>`
 const zoneBar = ftp =>
   `<div class="zones" role="img" aria-label="Power zones from recovery to anaerobic">${POWER.map(([l, a, b], i) => {
     const lo = i === 0 ? 0 : ftp * POWER[i - 1][2],
@@ -232,28 +139,11 @@ const zoneBar = ftp =>
   }).join('')}</div>`
 
 export function progress(root) {
-  root.innerHTML = `<div class="intro"><h1>${!activities.length ? 'Your progress starts with your first activity.' : C.drop > 15 ? `Fitness ${C.drop}% below the ${day(C.peak.d, { month: 'long' })} peak.` : 'Close to your best fitness in 6 months.'}</h1></div>
-<div class="tiles">
-<a href="#risk" class="tile"><small>Fatigue risk</small><span class="num">${LEVEL[level]}</span><span class="muted">${advice}</span></a>
-<a href="#form" class="tile"><small>Form</small><span class="num">${sign(next)}%</span><span class="muted">${band(next)[2]}</span></a>
-<a href="#ftp" class="tile"><small>FTP</small><span class="num">${ftp ? `${int(ftp.w)}<small>W</small>` : '–'}</span><span class="muted">${wkg ? `${wkg.toFixed(1)} W/kg` : ftp ? 'Estimated' : 'Needs power data'}</span></a>
-<a href="#vo2" class="tile"><small>VO₂ max</small><span class="num">${newest ? newest.v.toFixed(1) : '–'}</span><span class="muted">${newest ? (newest.v < top.v - 0.5 ? `Best ${top.v.toFixed(1)}` : 'Best this year') : 'No Garmin value'}</span></a></div>
-${loadSection()}
-<section id="form"><div class="head"><h2>Fitness, fatigue and form</h2><div class="seg" id="range" role="group" aria-label="Period"><button data-v="7" aria-pressed="false">1w</button><button data-v="28" aria-pressed="true">4w</button><button data-v="91" aria-pressed="false">3 months</button></div></div>
-<div class="meters"><div><small>Fitness</small><b class="num">${int(today.fit)}</b></div><div><small>Fatigue</small><b class="num">${int(today.tired)}</b></div><div><small>Form</small><b class="num">${sign(next)}%</b></div>${C.yearAgo ? `<div><small>Year ago</small><b class="num">${int(C.yearAgo.v)}</b></div>` : ''}</div>
-<div class="keys" id="keys" aria-live="off"></div><canvas id="aurora" role="img" aria-label="Fitness and fatigue, with the next 8 weeks if you follow the plan"></canvas>
-<p class="keys"><b>Form</b></p><canvas id="strip" role="img" aria-label="Form over the same period"></canvas></section>
-<div class="two"><section id="risk"><h2>Fatigue risk: ${LEVEL[level].toLowerCase()}</h2><p class="muted">${advice}${fresh ? ` Fresh by ${fresh.d === C.plus(C.today, 1) ? 'tomorrow' : day(fresh.d, { weekday: 'short', day: 'numeric', month: 'short' })}.` : ''}</p><ul class="risks">${risks.map(row).join('')}</ul></section>
-<section><h2>Limit tomorrow</h2><p class="limit"><span class="num">${int(room)}</span> load</p><p class="muted">${room < 5 ? 'Already at the ceiling.' : `About ${hm(Math.min(minutes, 360) * 60)} easy.`}</p>
-<h2 class="gap">Work on this</h2><ul class="tips">${[
-    ftp && data.ftp && data.ftp > ftp.w * 1.08 && ['Test your FTP', `Strava ${data.ftp} W · recent rides ${int(ftp.w)} W`],
-    mixed[1] / mixAll > 0.35 && ['Make easy days easier', `${int((mixed[1] / mixAll) * 100)}% in the middle zone`],
-    ...C.tips.map(([a]) => [a, '']),
-  ]
-    .filter(Boolean)
-    .slice(0, 5)
-    .map(([a, b]) => `<li><b>${a}</b>${b ? `<span class="muted">${b}</span>` : ''}</li>`)
-    .join('')}</ul></section></div>
+  root.innerHTML = `${myWeekSection()}
+<section id="training"><div class="head"><h2>Training</h2><div class="seg" id="range" role="group" aria-label="Period"><button data-v="28" aria-pressed="true">4w</button><button data-v="91" aria-pressed="false">3 months</button><button data-v="365" aria-pressed="false">1 year</button></div></div>
+${trainingLoad()}
+<h3 class="gap">Training form</h3>
+<div class="keys" id="keys" aria-live="off"></div><canvas id="strip" role="img" aria-label="Training form over the selected period"></canvas></section>
 <section><h2>Easy and hard training</h2><div class="mix" role="img" aria-label="${MIX.map(([l], i) => `${int((mixed[i] / mixAll) * 100)}% ${l.toLowerCase()}`).join(', ')}">${MIX.map(([l, c], i) => `<span style="width:${(mixed[i] / mixAll) * 100}%;background:${c}" title="${l}"></span>`).join('')}</div><div class="legend">${MIX.map(([l, c], i) => `<span><i style="background:${c}"></i>${l} ${int((mixed[i] / mixAll) * 100)}%</span>`).join('')}</div><div id="mixChart"></div></section>
 <section><h2>Last 4 weeks compared</h2><table><thead><tr><th></th><th>Now</th><th>4 weeks before</th><th class="hide">A year ago</th><th>Trend</th></tr></thead><tbody>${C.table
     .map(([l, a, b, y, f, s, e]) => {
@@ -267,14 +157,14 @@ ${loadSection()}
 <section id="ftp"${ftp ? '' : ' hidden'}><div class="two flush"><div><h2>FTP</h2><div class="meters tight"><div><small>Now</small><b class="num">${ftp ? int(ftp.w) : '–'}<small>W</small></b></div>${ftp ? `<div><small>From</small><b>${ftp.best} W · ${span(ftp.s)}</b></div>` : ''}${data.ftp ? `<div><small>Strava</small><b class="num">${data.ftp}<small>W</small></b></div>` : ''}</div><div id="ftpChart"></div></div>
 <div><h2>Power zones</h2>${ftp ? zoneBar(ftp.w) : ''}</div></div></section>
 <section${tried.length ? '' : ' hidden'}><div class="head"><h2>Best power</h2><div class="seg" id="versus" role="group" aria-label="Compare with"><button data-v="p" aria-pressed="true">90 days before</button><button data-v="y" aria-pressed="false">Best of the year</button></div></div><div class="legend"><span><i style="background:var(--l-power)"></i>Last 90 days</span><span><i style="background:var(--l-altitude)"></i><span id="vsName"></span></span></div><div id="curve"></div></section>
-<div class="meters"><div><small>Rides, 4 weeks</small><b class="num">${rideRecent.length}</b></div><div><small>Distance</small><b class="num">${rideKm ? km(rideKm) : '–'}</b></div><div><small>VO₂ cycling</small><b class="num">${vo2.bike.at(-1) ? vo2.bike.at(-1).v.toFixed(1) : '–'}</b></div><div><small>FTP</small><b class="num">${ftp ? `${int(ftp.w)} W` : '–'}</b></div></div>
+<section><h2>Cycling</h2><div class="meters"><div><small>Rides, 4 weeks</small><b class="num">${rideRecent.length}</b></div><div><small>Distance</small><b class="num">${rideKm ? km(rideKm) : '–'}</b></div><div><small>VO₂ cycling</small><b class="num">${vo2.bike.at(-1) ? vo2.bike.at(-1).v.toFixed(1) : '–'}</b></div><div><small>FTP</small><b class="num">${ftp ? `${int(ftp.w)} W` : '–'}</b></div></div></section>
 <section id="vo2Ride"${vo2.bike.length ? '' : ' hidden'}><h2>Cycling VO₂ max</h2><div id="vo2RideChart"></div></section>
 <section${rides.length ? '' : ' hidden'}><h2>Weekly ride distance</h2><div id="rideKm"></div></section>
 ${!ftp && !tried.length && !rides.length ? '<p class="muted">No rides recorded yet.</p>' : ''}
 </div>
 <div id="sport-run" role="tabpanel" hidden>
-<div class="meters"><div><small>Runs, 4 weeks</small><b class="num">${runRecent.length}</b></div><div><small>Distance</small><b class="num">${runKm ? km(runKm) : '–'}</b></div><div><small>Average pace</small><b class="num">${runPace ? paceText(runPace) : '–'}</b></div><div><small>VO₂ running</small><b class="num">${vo2.run.at(-1) ? vo2.run.at(-1).v.toFixed(1) : '–'}</b></div></div>
-${longestRun?.distance ? `<p class="muted">Longest run: ${km(longestRun.distance)} on ${day(longestRun.day)}.</p>` : ''}
+<section><h2>Running</h2><div class="meters"><div><small>Runs, 4 weeks</small><b class="num">${runRecent.length}</b></div><div><small>Distance</small><b class="num">${runKm ? km(runKm) : '–'}</b></div><div><small>Average pace</small><b class="num">${runPace ? paceText(runPace) : '–'}</b></div><div><small>VO₂ running</small><b class="num">${vo2.run.at(-1) ? vo2.run.at(-1).v.toFixed(1) : '–'}</b></div></div>
+${longestRun?.distance ? `<p class="muted">Longest run: ${km(longestRun.distance)} on ${day(longestRun.day)}.</p>` : ''}</section>
 <section${runs.length ? '' : ' hidden'}><h2>Weekly run distance</h2><div id="runKm"></div></section>
 <section${paceDays.length ? '' : ' hidden'}><h2>Running pace</h2><div id="paceChart"></div></section>
 <section id="vo2"${vo2.run.length ? '' : ' hidden'}><h2>Running VO₂ max</h2><div id="vo2RunChart"></div></section>
@@ -291,51 +181,34 @@ ${!runs.length ? '<p class="muted">No runs recorded yet.</p>' : ''}
     })
     sportCharts[sport].forEach(c => c?.render?.())
   }
-  root.addEventListener('click', e => {
-    const a = e.target.closest('.tile')
-    if (a) {
-      e.preventDefault()
-      const href = a.getAttribute('href')
-      if (href === '#ftp') showSport('ride')
-      if (href === '#vo2') showSport(vo2.run.at(-1) && (!vo2.bike.at(-1) || vo2.run.at(-1).d >= vo2.bike.at(-1).d) ? 'run' : 'ride')
-      const to = $(href)
-      if (to && !to.hidden) to.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' })
-    }
-  })
-
   let past,
-    all,
     n,
     over = null
   const setRange = v => {
     past = line.slice(-v)
     while (past.length < 2) past.unshift({ ...past[0], d: C.plus(past[0].d, -1) })
-    all = [...past, ...C.plan.slice(1).map(p => ({ d: p.d, plan: p.v }))]
     n = past.length - 1
+    loadChart(v)
   }
-  setRange(28)
-  onSeg($('#range'), v => setRange(+v))
   const L = 40,
-    X = (i, w) => L + (i / (all.length - 1)) * (w - L - 12),
-    pick = (px, w) => clamp(Math.round(((px - L) / (w - L - 12)) * (all.length - 1)), 0, all.length - 1)
+    X = (i, w) => L + (i / (past.length - 1)) * (w - L - 12),
+    pick = (px, w) => clamp(Math.round(((px - L) / (w - L - 12)) * (past.length - 1)), 0, past.length - 1)
   const keys = () => {
     const i = over ?? n,
-      r = all[i],
-      c = (l, col, v) => `<span><i class="dot" style="--c:${col}"></i>${l} <b>${v}</b></span>`
-    const s = `<b>${i === n ? 'Today' : day(r.d, { day: 'numeric', month: 'short', year: 'numeric' })}</b>${r.plan ? c('Planned fitness', paint.gold, int(r.plan)) : c('Fitness', paint.crest, int(r.fit)) + c('Fatigue', 'var(--l-hr)', int(r.tired)) + `<span>Form <b>${sign(r.share)}%</b>, ${band(r.share)[2].toLowerCase()}</span>`}`
+      r = past[i]
+    const s = `<b>${i === n ? 'Today' : day(r.d, { day: 'numeric', month: 'short', year: 'numeric' })}</b><span>Form <b>${sign(r.share)}%</b>, ${band(r.share)[2].toLowerCase()}</span>`
     if ($('#keys').dataset.s !== s) {
       $('#keys').dataset.s = s
       $('#keys').innerHTML = s
     }
   }
-  for (const id of ['#aurora', '#strip']) {
-    const e = $(id)
-    e.onpointermove = p => {
-      over = pick(point(e, p)[0], e.clientWidth)
-    }
-    e.onpointerleave = () => {
-      over = null
-    }
+  setRange(28)
+  const strip = $('#strip')
+  strip.onpointermove = p => {
+    over = pick(point(strip, p)[0], strip.clientWidth)
+  }
+  strip.onpointerleave = () => {
+    over = null
   }
   const cursor = (c, w, h) => {
     if (over == null) return
@@ -346,66 +219,8 @@ ${!runs.length ? '<p class="muted">No runs recorded yet.</p>' : ''}
     c.lineTo(X(over, w), h)
     c.stroke()
   }
-  stage($('#aurora'), (c, w, h, t) => {
-    keys()
-    const hi = Math.max(...past.map(r => Math.max(r.fit, r.tired)), ...C.plan.map(p => p.v)) * 1.12,
-      base = h - 6,
-      Y = v => base - (v / hi) * (base - 6),
-      step = hi > 110 ? 40 : 20
-    c.font = '12px Mingzat'
-    c.textBaseline = 'middle'
-    for (let v = 0; v < hi; v += step) {
-      c.strokeStyle = `rgba(${paint.rgb},.1)`
-      c.lineWidth = 1
-      c.beginPath()
-      c.moveTo(L, Y(v))
-      c.lineTo(w, Y(v))
-      c.stroke()
-      c.fillStyle = paint.muted
-      c.textAlign = 'right'
-      c.fillText(v, L - 8, Y(v))
-    }
-    for (let q = L; q < X(n, w); q += 3) {
-      const i = ((q - L) / (w - L - 12)) * (all.length - 1),
-        v = mix(past[Math.floor(i)].fit, past[Math.min(n, Math.ceil(i))].fit, i % 1),
-        y = Y(v),
-        s = calm ? 0.7 : 0.62 + 0.25 * Math.sin(q * 0.045 + t * 0.7) + 0.13 * Math.sin(q * 0.13 - t * 1.1),
-        g = c.createLinearGradient(0, y, 0, base)
-      g.addColorStop(0, `rgba(${paint.aurora[0]},${0.75 * s})`)
-      g.addColorStop(0.35, `rgba(${paint.aurora[1]},${0.45 * s})`)
-      g.addColorStop(1, `rgba(${paint.aurora[2]},0)`)
-      c.fillStyle = g
-      c.fillRect(q, y, 3.4, base - y)
-    }
-    c.lineJoin = 'round'
-    c.strokeStyle = paint.page
-    c.lineWidth = 4
-    c.beginPath()
-    past.forEach((r, i) => c.lineTo(X(i, w), Y(r.tired)))
-    c.stroke()
-    c.strokeStyle = paint.tired
-    c.lineWidth = 1.6
-    c.stroke()
-    c.strokeStyle = paint.crest
-    c.lineWidth = 2.4
-    c.beginPath()
-    past.forEach((r, i) => c.lineTo(X(i, w), Y(r.fit)))
-    c.stroke()
-    for (let i = n + 4; i < all.length; i += 4) {
-      c.globalAlpha = calm ? 0.9 : 0.6 + 0.4 * Math.sin(t * 2 + i)
-      c.fillStyle = paint.gold
-      c.beginPath()
-      c.arc(X(i, w), Y(all[i].plan), 2.6, 0, tau)
-      c.fill()
-    }
-    c.globalAlpha = 1
-    c.fillStyle = paint.gold
-    c.font = '700 13px Mingzat'
-    c.textAlign = 'right'
-    c.fillText(`Plan ${int(all.at(-1).plan)}`, w - 4, Y(all.at(-1).plan) - 16)
-    cursor(c, w, h)
-  })
   stage($('#strip'), (c, w, h) => {
+    keys()
     const lo = Math.min(-45, ...past.map(r => r.share)) - 4,
       hi = Math.max(35, ...past.map(r => r.share)) + 4,
       top = 4,
@@ -430,7 +245,14 @@ ${!runs.length ? '<p class="muted">No runs recorded yet.</p>' : ''}
     }
     c.fillStyle = paint.muted
     c.textAlign = 'right'
-    for (const v of [25, 5, -10, -30]) c.fillText(sign(v), L - 8, Y(v))
+    let lastY = -99
+    for (const v of [25, 5, -10, -30]) {
+      const y = Y(v)
+      if (y - lastY > 14) {
+        c.fillText(sign(v), L - 8, y)
+        lastY = y
+      }
+    }
     c.strokeStyle = paint.text
     c.lineWidth = 1.8
     c.lineJoin = 'round'
@@ -439,12 +261,12 @@ ${!runs.length ? '<p class="muted">No runs recorded yet.</p>' : ''}
     c.stroke()
     c.fillStyle = paint.text
     c.beginPath()
-    c.arc(end, Y(next), 5, 0, tau)
+    c.arc(end, Y(past[n].share), 5, 0, tau)
     c.fill()
     c.fillStyle = paint.muted
     c.textAlign = 'center'
     let p = -99
-    all.forEach((r, i) => {
+    past.forEach((r, i) => {
       const q = X(i, w)
       if (r.d.endsWith('-01') && q - p > 40 && q < w - 14) {
         p = q
@@ -453,6 +275,7 @@ ${!runs.length ? '<p class="muted">No runs recorded yet.</p>' : ''}
     })
     cursor(c, w, base)
   })
+  onSeg($('#range'), v => setRange(+v))
 
   if (ftp)
     sportCharts.ride.push(chart($('#ftpChart'), 200, (w, h) => {
@@ -581,7 +404,6 @@ ${!runs.length ? '<p class="muted">No runs recorded yet.</p>' : ''}
   onSeg($('#sportTabs'), showSport)
   showSport('ride')
 
-  loadChart()
   chart($('#mixChart'), 200, (w, h) => {
     const L = 40,
       hi = Math.max(...mixWeeks.map(r => sum(r.z)), 3600) * 1.08,
