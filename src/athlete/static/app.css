@@ -1,0 +1,54 @@
+@font-face { font-family: "Mingzat"; font-display: swap; src: url("/static/mingzat-latin-ext-400.woff2") format("woff2"); unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20AB; }
+@font-face { font-family: "Mingzat"; font-display: swap; src: url("/static/mingzat-latin-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122; }
+
+:root { --text: #130b19; --background: #fdfcfd; --primary: #8c58b6; --secondary: #d7a3d6; --accent: #c275b7; --muted: #5c5363; --line: #e6dcea; --sky: #d2eef0; }
+
+* { box-sizing: border-box; margin: 0; }
+body { overflow-x: clip; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; background: var(--sky); color: var(--text); font: 1rem/1.5 "Mingzat", ui-sans-serif, system-ui, sans-serif; word-spacing: -0.18em; -webkit-font-smoothing: antialiased; }
+header { display: flex; align-items: center; justify-content: space-between; padding: 1.5rem 2rem; }
+nav { display: flex; align-items: center; gap: 1.2rem; }
+nav a, .link { color: inherit; font: inherit; word-spacing: inherit; background: none; border: 0; padding: 0.4rem 0; text-decoration: none; cursor: pointer; }
+nav a:hover, .link:hover { text-decoration: underline; text-underline-offset: 0.25em; }
+.mark { display: flex; align-items: center; gap: 0.6rem; color: inherit; font-weight: 700; text-decoration: none; }
+.mark i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--primary); color: #fff; font-style: normal; }
+
+main { position: relative; z-index: 1; width: min(1080px, 100% - 3rem); margin: 6vh auto 0; }
+h1, h2 { line-height: 1.02; letter-spacing: -0.035em; text-wrap: balance; }
+h1 { font-size: clamp(2.6rem, 6vw, 4.6rem); overflow-wrap: anywhere; }
+h2 { font-size: 1.6rem; }
+.lead { margin: 1.1rem 0 1.8rem; max-width: 30rem; font-size: 1.15rem; }
+
+.split { display: grid; grid-template-columns: 1fr minmax(0, 24rem); gap: 3rem; align-items: center; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1.2rem; }
+.card { background: var(--background); border-radius: 1.25rem; padding: 1.6rem; }
+.cards .card { display: flex; flex-direction: column; align-items: flex-start; gap: 0.9rem; }
+.cards .btn { margin-top: auto; }
+.narrow { max-width: 26rem; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; width: 100%; }
+.card p { color: var(--muted); }
+.tag { padding: 0.15rem 0.7rem; border-radius: 999px; background: #f1eaf5; font-size: 0.85rem; }
+.tag.on { background: #d5efdf; color: #14532d; }
+
+.btn { display: inline-block; padding: 0.7rem 1.3rem; border-radius: 999px; border: 1.5px solid var(--text); color: var(--text); background: none; font: inherit; word-spacing: inherit; text-align: center; text-decoration: none; cursor: pointer; transition: transform 0.2s; }
+.btn:hover { transform: translateY(-2px); }
+.solid { background: var(--text); color: var(--background); }
+.strava { background: #c83c00; border-color: #c83c00; color: #fff; }
+.wide { width: 100%; }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+label { display: block; margin-bottom: 1rem; font-size: 0.95rem; }
+input { display: block; width: 100%; margin-top: 0.3rem; padding: 0.65rem 0.9rem; border: 1.5px solid #8f8497; border-radius: 0.8rem; background: #fff; color: var(--text); font: inherit; }
+.or { display: flex; align-items: center; gap: 0.8rem; margin: 1rem 0; font-size: 0.9rem; }
+.or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.alert { margin-bottom: 1.2rem; padding: 0.7rem 1rem; border-radius: 0.8rem; background: #f3e6f6; }
+.card p.alert { color: var(--text); }
+
+.hills { display: block; flex: none; align-self: center; width: max(100%, 900px); margin-top: auto; }
+.far { fill: var(--primary); } .snow { fill: #fff; } .near { fill: #b98ad3; } .road { fill: none; stroke: #4c3560; stroke-width: 26; }
+
+@media (max-width: 760px) {
+  header { padding: 1.1rem 1.25rem; }
+  main { width: calc(100% - 2.5rem); margin-top: 1.5rem; }
+  .split { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+}
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
