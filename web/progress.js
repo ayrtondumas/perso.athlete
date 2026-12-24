@@ -207,7 +207,7 @@ export function progress(root) {
 <a href="#ftp" class="tile"><small>FTP</small><span class="num">${ftp ? `${int(ftp.w)}<small>W</small>` : '–'}</span><span class="muted">${wkg ? `${wkg.toFixed(1)} W/kg` : ftp ? 'Estimated' : 'Needs power data'}</span></a>
 <a href="#vo2" class="tile"><small>VO₂ max</small><span class="num">${newest ? newest.v.toFixed(1) : '–'}</span><span class="muted">${newest ? (newest.v < top.v - 0.5 ? `Best ${top.v.toFixed(1)}` : 'Best this year') : 'No Garmin value'}</span></a></div>
 ${loadSection()}
-<section id="form"><div class="head"><h2>Fitness, fatigue and form</h2><div class="seg" id="range" role="group" aria-label="Period"><button data-v="42" aria-pressed="false">6 weeks</button><button data-v="91" aria-pressed="false">3 months</button><button data-v="182" aria-pressed="true">6 months</button><button data-v="365" aria-pressed="false">1 year</button></div></div>
+<section id="form"><div class="head"><h2>Fitness, fatigue and form</h2><div class="seg" id="range" role="group" aria-label="Period"><button data-v="7" aria-pressed="false">1w</button><button data-v="28" aria-pressed="true">4w</button><button data-v="91" aria-pressed="false">3 months</button></div></div>
 <div class="meters"><div><small>Fitness</small><b class="num">${int(today.fit)}</b></div><div><small>Fatigue</small><b class="num">${int(today.tired)}</b></div><div><small>Form</small><b class="num">${sign(next)}%</b></div>${C.yearAgo ? `<div><small>Year ago</small><b class="num">${int(C.yearAgo.v)}</b></div>` : ''}</div>
 <div class="keys" id="keys" aria-live="off"></div><canvas id="aurora" role="img" aria-label="Fitness and fatigue, with the next 8 weeks if you follow the plan"></canvas>
 <p class="keys"><b>Form</b></p><canvas id="strip" role="img" aria-label="Form over the same period"></canvas></section>
@@ -253,7 +253,7 @@ ${loadSection()}
     all = [...past, ...C.plan.slice(1).map(p => ({ d: p.d, plan: p.v }))]
     n = past.length - 1
   }
-  setRange(182)
+  setRange(28)
   onSeg($('#range'), v => setRange(+v))
   const L = 40,
     X = (i, w) => L + (i / (all.length - 1)) * (w - L - 12),
