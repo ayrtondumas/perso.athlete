@@ -1,22 +1,13 @@
 import { GeolocateControl, LngLatBounds, Map as Globe, Marker, NavigationControl } from 'maplibre-gl'
 import { SLOPE, TERRAIN, charts, ramp, sat } from './activity.js'
 import { calm, clamp, decode } from './canvas.js'
+import { PATHS, PEAKS, TOWNS, countryOf, overlay } from './ground.js'
 import { $, activities, esc, hm, int, km, onSeg, route } from './lib.js'
 import { KINDS, climbs, gpx, leg, pace, places, profile, shape, timing } from './plan-data.js'
 
-const PATHS = 'https://tiles.openfreemap.org/planet'
-const FONTS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf'
 const DRAFT = 'plan'
-const TILES = 'https://wmts.geo.admin.ch/1.0.0'
-const overlay = name => ({
-  type: 'raster',
-  tiles: [`${TILES}/${name}/default/current/3857/{z}/{x}/{y}.png`],
-  tileSize: 256,
-  minzoom: 8,
-  maxzoom: 17,
-  bounds: [5.9, 45.8, 10.6, 47.9],
-  attribution: '© swisstopo',
-})
+const BASE = 'map-base'
+const DRAWN = ['roads', 'trail-edge', 'tracks', 'trails', 'towns', 'peaks']
 const SURFACE = {
   'Ski tour': 'var(--l-speed)',
   Paved: 'var(--l-altitude)',
@@ -46,6 +37,8 @@ let plan = blank(),
   follow = true,
   flat = false,
   slopes = true,
+  topo = localStorage.getItem(BASE) === 'topo',
+  onTopo = false,
   shown = null,
   view = null,
   editing = false,
@@ -64,6 +57,7 @@ const restore = () => {
 
 const PAGE = `<div class="mapbox"><div id="planmap"></div>
 <div class="over"><div class="seg" id="view" role="group" aria-label="Map view"><button data-v="2d" aria-pressed="false">2D</button><button data-v="3d" aria-pressed="true">3D</button></div>
+<div class="seg" id="base" role="group" aria-label="Map background"><button data-v="satellite" aria-pressed="true">Satellite</button><button data-v="topo" aria-pressed="false">Topo</button></div>
 <div class="seg" id="follow" role="group" aria-label="How to reach the next point"><button data-v="1" aria-pressed="true">Follow paths</button><button data-v="" aria-pressed="false">Straight line</button></div>
 <button class="btn" id="slopes" aria-pressed="true" hidden>Slopes over 30°</button>
 <form id="search" role="search"><input type="search" placeholder="Find a place" aria-label="Find a place" autocomplete="off"><div id="places" hidden></div></form></div>
@@ -88,7 +82,7 @@ function start() {
 function world(root) {
   const map = new Globe({
     container: 'planmap',
-    style: { ...sat, glyphs: FONTS },
+    style: sat,
     center: start(),
     zoom: plan.points.length || activities.some(a => a.line) ? 13 : 7,
     pitch: flat ? 0 : 50,
@@ -115,7 +109,7 @@ function world(root) {
   let ready = false
   map.on('style.load', () => {
     map.addSource('dem', TERRAIN)
-    map.addSource('paths', { type: 'vector', url: PATHS })
+    map.addSource('paths', PATHS)
     for (const id of ['mine', 'plan', 'part', 'wait'])
       map.addSource(id, { type: 'geojson', data: collection([]), lineMetrics: id === 'plan' })
     relief()
@@ -128,16 +122,18 @@ function world(root) {
       'fog-ground-blend': 0.85,
     })
     const wide = (a, b) => ['interpolate', ['linear'], ['zoom'], 11, a, 17, b]
-    map.addSource('steep', overlay('ch.swisstopo.hangneigung-ueber_30'))
-    map.addSource('tours', overlay('ch.swisstopo-karto.skitouren'))
-    map.addLayer({
-      id: 'steep',
-      type: 'raster',
-      source: 'steep',
-      layout: { visibility: 'none' },
-      paint: { 'raster-opacity': 0.5 },
-    })
-    map.addLayer({ id: 'tours', type: 'raster', source: 'tours', layout: { visibility: 'none' } })
+    const { switzerland, france } = overlay
+    for (const [id, source] of [
+      ['topo', switzerland('ch.swisstopo.pixelkarte-farbe', 'jpeg')],
+      ['topo-winter', switzerland('ch.swisstopo.pixelkarte-farbe-winter', 'jpeg')],
+      ['topo-france', france('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 18)],
+      ['steep', switzerland('ch.swisstopo.hangneigung-ueber_30')],
+      ['steep-france', france('GEOGRAPHICALGRIDSYSTEMS.SLOPES.MOUNTAIN', 16)],
+      ['tours', switzerland('ch.swisstopo-karto.skitouren')],
+    ]) {
+      map.addSource(id, source)
+      map.addLayer({ id, type: 'raster', source: id, layout: { visibility: 'none' } })
+    }
     map.addLayer({
       ...vector,
       id: 'roads',
@@ -206,37 +202,8 @@ function world(root) {
       paint: { 'line-width': 5.5, 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, '#fff', 1, '#fff'] },
     })
     map.addLayer({ id: 'grab', type: 'line', source: 'plan', paint: { 'line-width': 22, 'line-opacity': 0 } })
-    const label = { 'text-font': ['Noto Sans Regular'], 'text-field': ['coalesce', ['get', 'name:latin'], ['get', 'name']] },
-      ink = { 'text-color': '#fff', 'text-halo-color': '#130b19', 'text-halo-width': 1.6 }
-    map.addLayer({
-      id: 'towns',
-      type: 'symbol',
-      source: 'paths',
-      'source-layer': 'place',
-      layout: { ...label, 'text-size': ['match', ['get', 'class'], ['city', 'town'], 16, 13] },
-      paint: ink,
-    })
-    map.addLayer({
-      id: 'peaks',
-      type: 'symbol',
-      source: 'paths',
-      'source-layer': 'mountain_peak',
-      filter: ['all', ['==', ['get', 'class'], 'peak'], ['has', 'name'], ['has', 'ele']],
-      minzoom: 11,
-      layout: {
-        ...label,
-        'text-size': 12,
-        'text-field': [
-          'concat',
-          '▲ ',
-          ['coalesce', ['get', 'name:latin'], ['get', 'name'], ''],
-          '\n',
-          ['to-string', ['get', 'ele']],
-          ' m',
-        ],
-      },
-      paint: { ...ink, 'text-color': '#ffe9a8' },
-    })
+    map.addLayer(TOWNS)
+    map.addLayer(PEAKS)
     ready = true
     mine()
     redraw()
@@ -250,12 +217,56 @@ function world(root) {
         : saved.map(p => ({ ...line(decode(lineOf(p))), properties: { id: p.id } }))
     map.setPaintProperty('mine', 'line-width', editing ? 3 : 5)
     map.getSource('mine').setData(collection(lines))
-    const winter = editing && plan.kind === 'ski'
-    map.setLayoutProperty('tours', 'visibility', winter ? 'visible' : 'none')
-    map.setLayoutProperty('steep', 'visibility', winter && slopes ? 'visible' : 'none')
-    $('#slopes', root).hidden = !winter
+    $('#slopes', root).hidden = !editing || plan.kind !== 'ski'
+    locate()
+    background()
   }
 
+  let country,
+    asked = 0
+  async function locate() {
+    if (!topo && !(editing && plan.kind === 'ski')) return
+    const now = ++asked,
+      found = await countryOf(map.getCenter())
+    if (now !== asked || view?.world?.map !== map) return
+    country = found
+    background()
+  }
+
+  function background() {
+    if (!ready) return
+    const winter = editing && plan.kind === 'ski',
+      swiss = country === 'switzerland',
+      french = country === 'france',
+      before = onTopo
+    onTopo = Boolean(topo && country && map.getZoom() >= 8)
+    document.body.classList.toggle('topo', onTopo)
+    const show = (id, on) => map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
+    show('topo', onTopo && swiss && !winter)
+    show('topo-winter', onTopo && swiss && winter)
+    show('topo-france', onTopo && french)
+    show('tours', winter)
+    show('steep', winter && slopes && !french)
+    show('steep-france', winter && slopes && french)
+    for (const id of DRAWN) show(id, !onTopo)
+    for (const id of ['steep', 'steep-france']) map.setPaintProperty(id, 'raster-opacity', onTopo ? 0.3 : 0.5)
+    map.setPaintProperty('mine', 'line-color', onTopo ? '#7a2fb3' : '#c89be6')
+    map.setPaintProperty('wait', 'line-color', onTopo ? '#130b19' : '#fff')
+    map.setPaintProperty('part', 'line-color', onTopo ? '#f07800' : '#fff')
+    hint()
+    if (editing && !shown && before !== onTopo) draw()
+  }
+  function hint() {
+    const e = $('#hint', root),
+      far = map.getZoom() < (topo ? 8 : 12)
+    e.textContent =
+      topo && country === null
+        ? 'The topo map covers Switzerland and France, so this is satellite'
+        : far && (topo || editing)
+          ? `Zoom in to see the ${topo ? 'topo map' : 'paths'}`
+          : ''
+    e.hidden = !e.textContent
+  }
   let pins = []
   function markers() {
     for (const pin of pins) pin.remove()
@@ -379,13 +390,10 @@ function world(root) {
       })
   })
 
-  const hint = () => {
-    const e = $('#hint', root)
-    e.hidden = !editing || map.getZoom() >= 12
-    e.textContent = 'Zoom in to see the paths'
-  }
-  map.on('zoomend', hint)
-  hint()
+  map.on('moveend', () => {
+    background()
+    locate()
+  })
   addEventListener('resize', room)
   return {
     map,
@@ -398,7 +406,6 @@ function world(root) {
     mode: () => {
       map.getCanvas().style.cursor = editing ? 'crosshair' : ''
       room()
-      hint()
       mine()
     },
     turn: () => {
@@ -486,7 +493,7 @@ function draw() {
   const box = $('#stats', view.root)
   buttons()
   if (!shown) {
-    box.innerHTML = `<p class="did">${plan.points.length ? 'Now click where you want to go.' : 'Click the map to choose where you start.'}</p><p class="muted">${plan.kind === 'ski' ? 'The marked ski tours come from swisstopo, so they’re only in Switzerland. Purple is where you’ve already been.' : 'Yellow lines are paths and tracks, white ones are roads, and purple is where you’ve already been.'} Drag a point or the route to change it. Click a point to remove it.</p>`
+    box.innerHTML = `<p class="did">${plan.points.length ? 'Now click where you want to go.' : 'Click the map to choose where you start.'}</p><p class="muted">${plan.kind === 'ski' ? 'The marked ski tours come from swisstopo, so they’re only in Switzerland. Purple is where you’ve already been.' : `${onTopo ? 'Thin and dashed lines are paths and tracks' : 'Yellow lines are paths and tracks, white ones are roads'}, and purple is where you’ve already been.`} Drag a point or the route to change it. Click a point to remove it.</p>`
     return
   }
   if (!shown.points) {
@@ -513,7 +520,7 @@ function draw() {
 ${plan.kind === 'hike' || plan.kind === 'run' ? (shown.sac > 1 ? `<p class="note${shown.sac > 3 ? ' warn' : ''}">Hardest path: ${SAC[shown.sac]}.</p>` : '') : ''}
 ${
   plan.kind === 'ski'
-    ? `${shown.tours.length ? `<p class="note">Follows the ski tours to ${shown.tours.map(([name, difficulty]) => `${esc(name)}${difficulty ? ` (${esc(difficulty)})` : ''}`).join(', ')}.</p>` : ''}<p class="muted">This doesn’t check the snow. Read the <a href="https://www.slf.ch/en/avalanche-bulletin-and-snow-situation/" target="_blank" rel="noopener">avalanche bulletin</a> before you go.</p>`
+    ? `${shown.tours.length ? `<p class="note">Follows the ski tours to ${shown.tours.map(([name, difficulty]) => `${esc(name)}${difficulty ? ` (${esc(difficulty)})` : ''}`).join(', ')}.</p>` : ''}<p class="muted">This doesn’t check the snow. Read the avalanche bulletin for <a href="https://www.slf.ch/en/avalanche-bulletin-and-snow-situation/" target="_blank" rel="noopener">Switzerland</a> or <a href="https://meteofrance.com/meteo-montagne" target="_blank" rel="noopener">France</a> before you go.</p>`
     : ''
 }
 <div class="head"><h2>Elevation</h2><small class="slope"><i></i>steeper up is redder</small></div><div class="part" id="planpart" aria-live="polite"></div><div class="lanes"></div>
@@ -734,6 +741,11 @@ export function openMap(root, id) {
     flat = v === '2d'
     view.world.turn()
   })
+  onSeg($('#base', root), v => {
+    topo = v === 'topo'
+    localStorage.setItem(BASE, v)
+    view.world.mine()
+  })
   onSeg($('#follow', root), v => {
     follow = Boolean(v)
   })
@@ -746,6 +758,7 @@ export function openMap(root, id) {
   })
   for (const [id, value] of [
     ['#view', flat ? '2d' : '3d'],
+    ['#base', topo ? 'topo' : 'satellite'],
     ['#follow', follow ? '1' : ''],
   ])
     for (const b of $(id, root).children) b.setAttribute('aria-pressed', b.dataset.v === value)
@@ -830,5 +843,6 @@ export function closeMap() {
   view.root.innerHTML = ''
   view = null
   editing = false
-  document.body.classList.remove('planning')
+  onTopo = false
+  document.body.classList.remove('planning', 'topo')
 }
