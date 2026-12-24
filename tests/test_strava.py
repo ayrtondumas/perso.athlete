@@ -19,7 +19,7 @@ def test_connecting_saves_the_tokens_and_shows_the_athlete(connected, store):
     saved = store.get(*KEY)
 
     # when
-    body = connected.get("/")["body"]
+    body = connected.get("/account")["body"]
 
     # then
     assert (saved["access_token"], saved["refresh_token"]) == ("access-1", "refresh-1")
@@ -43,7 +43,7 @@ def test_incomplete_connections_are_refused(signed_in, store, strava_answer, que
     response = signed_in.get("/strava/callback", **{"state": start["state"], **query})
 
     # then
-    assert response["headers"]["location"] == f"/?notice={notice}"
+    assert response["headers"]["location"] == f"/account?notice={notice}"
     assert store.items == {}
 
 
@@ -55,7 +55,7 @@ def test_a_strava_failure_is_reported(signed_in, store):
     response = signed_in.get("/strava/callback", code="abc", state=start["state"], scope=SCOPE)
 
     # then
-    assert response["headers"]["location"] == "/?notice=strava-failed"
+    assert response["headers"]["location"] == "/account?notice=strava-failed"
     assert store.items == {}
 
 
@@ -68,7 +68,7 @@ def test_disconnecting_revokes_access_with_a_fresh_token(connected, store, post,
     response = connected.post("/strava/disconnect")
 
     # then
-    assert response["headers"]["location"] == "/?notice=strava-disconnected"
+    assert response["headers"]["location"] == "/account?notice=strava-disconnected"
     assert post.calls[-1] == (Strava.DEAUTHORIZE, {"access_token": "access-2"})
     assert store.get(*KEY) is None
 

@@ -1,10 +1,11 @@
 import hmac
 import logging
+from datetime import UTC, date, datetime, timedelta
 
 from athlete import pages
 from athlete.oauth import OAuthError
 from athlete.security import hash_password, new_token, verify_password
-from athlete.web import Request, asset, cookie, page, redirect
+from athlete.web import Request, asset, compressed, cookie, page, payload, redirect
 
 SESSION = "__Host-athlete_session"
 OAUTH = "__Host-athlete_oauth"
@@ -19,13 +20,14 @@ logger = logging.getLogger(__name__)
 
 
 class App:
-    def __init__(self, base_url, store, signer, google, strava, garmin, clock):
+    def __init__(self, base_url, store, signer, google, strava, garmin, sync, clock):
         self._base_url = base_url
         self._store = store
         self._signer = signer
         self._google = google
         self._strava = strava
         self._garmin = garmin
+        self._sync = sync
         self._clock = clock
         self._public = {
             ("GET", "/health"): self._health,
@@ -36,6 +38,9 @@ class App:
         }
         self._private = {
             ("GET", "/"): self._home,
+            ("GET", "/account"): self._account,
+            ("GET", "/api/data"): self._data,
+            ("POST", "/api/sync"): self._synchronise,
             ("POST", "/logout"): self._logout,
             ("GET", "/password"): self._password_page,
             ("POST", "/password"): self._set_password,
@@ -51,6 +56,8 @@ class App:
             return self._route(Request(event))
         except Exception:
             logger.exception("Unhandled error")
+            if event["requestContext"]["http"]["path"].startswith("/api/"):
+                return payload({"error": "broken"}, 500)
             return page(pages.message("Something broke", "Please try again in a moment."), 500)
 
     def _route(self, request: Request) -> dict:
@@ -61,9 +68,14 @@ class App:
         route = (request.method, request.path)
         if route in self._public:
             return self._public[route](request)
-        if route in self._private:
+        action = self._private.get(route)
+        if request.method == "GET" and request.path.startswith("/api/activity/"):
+            action = self._activity
+        if action:
             user = self._user(request)
-            return self._private[route](request, user) if user else redirect("/login")
+            if user:
+                return action(request, user)
+            return payload({"error": "signed out"}, 401) if request.path.startswith("/api/") else redirect("/login")
         return self._not_found()
 
     def _not_found(self) -> dict:
@@ -125,10 +137,44 @@ class App:
     def _logout(self, request, user) -> dict:
         return redirect("/login", [cookie(SESSION, "", 0)])
 
+    def _connections(self, user) -> tuple[dict | None, dict | None]:
+        return tuple(self._store.get(f"USER#{user['user_id']}", name) for name in ("STRAVA", "GARMIN"))
+
     def _home(self, request, user) -> dict:
-        strava = self._store.get(f"USER#{user['user_id']}", "STRAVA")
-        garmin = self._store.get(f"USER#{user['user_id']}", "GARMIN")
-        return page(pages.home(user, strava, garmin, request.query.get("notice")))
+        if self._sync.ready(user["user_id"]):
+            return page(pages.app())
+        return page(pages.loading()) if any(self._connections(user)) else redirect("/account")
+
+    def _account(self, request, user) -> dict:
+        strava, garmin = self._connections(user)
+        problems = self._sync.problems(user["user_id"])
+        return page(pages.account(user, strava, garmin, problems, request.query.get("notice")))
+
+    def _data(self, request, user) -> dict:
+        body = self._sync.data(user["user_id"])
+        return compressed(body) if body else payload({"error": "no data"}, 404)
+
+    def _synchronise(self, request, user) -> dict:
+        utc = datetime.fromtimestamp(self._clock(), UTC).date()
+        try:
+            today = date.fromisoformat(request.form.get("day", ""))
+        except ValueError:
+            today = utc
+        if abs(today - utc) > timedelta(1):
+            today = utc
+        only = "activities" if request.form.get("only") == "activities" else None
+        return payload(self._sync.step(user["user_id"], today, request.form.get("force") == "1", only))
+
+    def _activity(self, request, user) -> dict:
+        number = request.path.removeprefix("/api/activity/")
+        if not (number.isascii() and number.isdigit() and len(number) < 20):
+            return payload({"error": "unknown"}, 404)
+        try:
+            body = self._sync.activity(user["user_id"], int(number))
+        except OAuthError as error:
+            logger.warning("Activity detail failed", exc_info=True)
+            return payload({"error": "later" if error.status == 429 else "unavailable"}, 503)
+        return compressed(body) if body else payload({"error": "unknown"}, 404)
 
     def _password_page(self, request, user) -> dict:
         return page(pages.password(user))
@@ -140,7 +186,7 @@ class App:
         if password != request.form.get("confirm"):
             return page(pages.password(user, "The two passwords are different."), 400)
         self._store.put({"pk": f"EMAIL#{user['email']}", "sk": "PASSWORD", **user, **hash_password(password)})
-        return redirect("/?notice=password")
+        return redirect("/account?notice=password")
 
     def _strava_start(self, request, user) -> dict:
         flow = {"state": new_token(), "user_id": user["user_id"]}
@@ -153,18 +199,19 @@ class App:
         clear = [cookie(OAUTH, "", 0)]
         flow = self._flow(request, "strava")
         if not flow or flow["user_id"] != user["user_id"]:
-            return redirect("/?notice=strava-expired", clear)
+            return redirect("/account?notice=strava-expired", clear)
         if "code" not in request.query:
-            return redirect("/?notice=strava-cancelled", clear)
+            return redirect("/account?notice=strava-cancelled", clear)
         if not self._strava.SCOPES <= set(request.query.get("scope", "").replace(",", " ").split()):
-            return redirect("/?notice=strava-scope", clear)
+            return redirect("/account?notice=strava-scope", clear)
         try:
             connection = self._strava.connect(request.query["code"])
         except OAuthError:
             logger.exception("Strava connection failed")
-            return redirect("/?notice=strava-failed", clear)
+            return redirect("/account?notice=strava-failed", clear)
         self._store.put({"pk": f"USER#{user['user_id']}", "sk": "STRAVA", **connection})
-        return redirect("/?notice=strava-connected", clear)
+        self._sync.forget(user["user_id"], "strava")
+        return redirect("/account?notice=strava-connected", clear)
 
     def _strava_disconnect(self, request, user) -> dict:
         key = (f"USER#{user['user_id']}", "STRAVA")
@@ -177,22 +224,25 @@ class App:
             except OAuthError as error:
                 if error.status not in (400, 401):
                     logger.exception("Strava disconnection failed")
-                    return redirect("/?notice=strava-failed")
+                    return redirect("/account?notice=strava-failed")
             self._store.delete(*key)
-        return redirect("/?notice=strava-disconnected")
+            self._sync.forget(user["user_id"], "strava")
+        return redirect("/account?notice=strava-disconnected")
 
     def _garmin_connect(self, request, user) -> dict:
         try:
             accepted = self._garmin.connect(user["user_id"], request.form.get("api_key", "").strip())
         except OAuthError:
             logger.exception("Garmin connection failed")
-            return redirect("/?notice=garmin-failed")
+            return redirect("/account?notice=garmin-failed")
         if not accepted:
-            return redirect("/?notice=garmin-key")
+            return redirect("/account?notice=garmin-key")
         self._store.put({"pk": f"USER#{user['user_id']}", "sk": "GARMIN", "connected_at": int(self._clock())})
-        return redirect("/?notice=garmin-connected")
+        self._sync.forget(user["user_id"], "garmin")
+        return redirect("/account?notice=garmin-connected")
 
     def _garmin_disconnect(self, request, user) -> dict:
         self._garmin.disconnect(user["user_id"])
         self._store.delete(f"USER#{user['user_id']}", "GARMIN")
-        return redirect("/?notice=garmin-disconnected")
+        self._sync.forget(user["user_id"], "garmin")
+        return redirect("/account?notice=garmin-disconnected")

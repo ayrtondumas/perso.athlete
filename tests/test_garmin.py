@@ -19,7 +19,7 @@ def test_a_valid_key_is_saved_for_the_signed_in_account_only(connected, vault, s
     calls = post.calls
 
     # when
-    body = connected.get("/")["body"]
+    body = connected.get("/account")["body"]
 
     # then
     assert calls == [(Garmin.TOKEN, KEY)]
@@ -39,7 +39,7 @@ def test_a_refused_key_is_not_saved(signed_in, vault, store, post, status, notic
     response = signed_in.post("/garmin/connect", {"api_key": KEY})
 
     # then
-    assert response["headers"]["location"] == f"/?notice={notice}"
+    assert response["headers"]["location"] == f"/account?notice={notice}"
     assert vault.values == {} and store.items == {}
 
 
@@ -52,7 +52,7 @@ def test_a_malformed_key_never_leaves_the_app(signed_in, vault, post, key):
     response = signed_in.post("/garmin/connect", form)
 
     # then
-    assert response["headers"]["location"] == "/?notice=garmin-key"
+    assert response["headers"]["location"] == "/account?notice=garmin-key"
     assert post.calls == [] and vault.values == {}
 
 
@@ -64,7 +64,7 @@ def test_disconnecting_deletes_the_key(connected, vault, store):
     response = connected.post("/garmin/disconnect")
 
     # then
-    assert response["headers"]["location"] == "/?notice=garmin-disconnected"
+    assert response["headers"]["location"] == "/account?notice=garmin-disconnected"
     assert vault.values == {} and store.get(*RECORD) is None
 
 

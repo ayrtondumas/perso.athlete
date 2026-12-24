@@ -19,9 +19,13 @@ class Garmin:
     TOKEN = "https://personal.connectapi.garmin.com/personalapitoken-service/personal-api/personal-api-key/token"
     KEY_LENGTH = range(8, 2049)
 
-    def __init__(self, vault, exchange=exchange_key):
+    TOKEN_SECONDS = 6 * 3600
+
+    def __init__(self, vault, clock, exchange=exchange_key):
         self._vault = vault
+        self._clock = clock
         self._exchange = exchange
+        self._tokens: dict[str, tuple[str, float]] = {}
 
     def connect(self, user_id: str, key: str) -> bool:
         if len(key) not in self.KEY_LENGTH or not key.isascii() or not key.isprintable() or " " in key:
@@ -36,6 +40,16 @@ class Garmin:
             raise OAuthError("Garmin returned no token")
         self._vault.save(user_id, "garmin", key)
         return True
+
+    def token(self, user_id: str) -> str:
+        key = self._vault.read(user_id, "garmin")
+        if not key:
+            raise OAuthError("No Garmin key is saved", 401)
+        token, expires_at = self._tokens.get(key, ("", 0.0))
+        if self._clock() >= expires_at:
+            token = self._exchange(self.TOKEN, key)
+            self._tokens[key] = (token, self._clock() + self.TOKEN_SECONDS)
+        return token
 
     def disconnect(self, user_id: str) -> None:
         self._vault.delete(user_id, "garmin")

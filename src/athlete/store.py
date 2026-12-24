@@ -1,3 +1,6 @@
+from botocore.exceptions import ClientError
+
+
 class DynamoStore:
     def __init__(self, table):
         self._table = table
@@ -20,3 +23,17 @@ class DynamoStore:
             ReturnValues="UPDATED_NEW",
         )
         return int(response["Attributes"]["count"])
+
+    def claim(self, pk: str, sk: str, now: int, seconds: int) -> bool:
+        try:
+            self._table.put_item(
+                Item={"pk": pk, "sk": sk, "until": now + seconds, "ttl": now + 3600},
+                ConditionExpression="attribute_not_exists(pk) OR #until <= :now",
+                ExpressionAttributeNames={"#until": "until"},
+                ExpressionAttributeValues={":now": now},
+            )
+        except ClientError as error:
+            if error.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise
+        return True
