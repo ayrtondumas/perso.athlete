@@ -1,4 +1,4 @@
-import { $, GET, activities, at, avg, chart, data, day, days, ftpOn, guessed, hm, int, last, onSeg, tried } from './lib.js'
+import { $, GET, activities, at, avg, chart, data, day, days, ftpOn, hm, int, last, onSeg, tried } from './lib.js'
 import * as C from './coach.js'
 import { loadChart, loadSection } from './load.js'
 import { calm, clamp, mix, point, stage } from './canvas.js'
@@ -190,53 +190,50 @@ const grid = (lo, hi, step, y, L, w, f = int) => {
 }
 const path = p => (p.length ? `M${p.map(q => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('L')}` : '')
 const dot = (px, py, c, r = 5) => `<circle cx="${px}" cy="${py}" r="${r}" fill="${c}" stroke="var(--page)" stroke-width="2"/>`
-const row = ([l, v, g, note]) =>
-  `<li><span><b>${l}</b><small>${note}</small></span><b class="num">${v ?? '–'}</b><span class="tag ${g == null ? '' : TAG[g]}">${g == null ? 'No data' : SIGN[g]}</span></li>`
+const row = ([l, v, g]) =>
+  `<li><span><b>${l}</b></span><b class="num">${v ?? '–'}</b><span class="tag ${g == null ? '' : TAG[g]}">${g == null ? 'No data' : SIGN[g]}</span></li>`
+const zoneBar = ftp =>
+  `<div class="zones" role="img" aria-label="Power zones from recovery to anaerobic">${POWER.map(([l, a, b], i) => {
+    const lo = i === 0 ? 0 : ftp * POWER[i - 1][2],
+      hi = b > 2 ? ftp * 1.4 : ftp * b
+    return `<div class="zone"><span>${l}</span><i style="width:${Math.max(12, ((hi - lo) / (ftp * 1.4)) * 100)}%;background:var(--z${Math.min(5, i + 1)})"></i><b>${i === 0 ? `≤ ${int(ftp * b)}` : b > 2 ? `${int(lo) + 1}+` : `${int(lo) + 1}–${int(ftp * b)}`} W</b></div>`
+  }).join('')}</div>`
 
 export function progress(root) {
-  root.innerHTML = `<div class="intro"><h1>${!activities.length ? 'Your progress starts with your first activity.' : C.drop > 15 ? `Your fitness is ${C.drop}% below its ${day(C.peak.d, { month: 'long' })} peak.` : 'You’re close to your best fitness in 6 months.'}</h1>${C.fit.length < 42 ? '<p class="muted wideText">These numbers need about 6 weeks of training history before they’re reliable.</p>' : ''}</div>
+  root.innerHTML = `<div class="intro"><h1>${!activities.length ? 'Your progress starts with your first activity.' : C.drop > 15 ? `Fitness ${C.drop}% below the ${day(C.peak.d, { month: 'long' })} peak.` : 'Close to your best fitness in 6 months.'}</h1></div>
 <div class="tiles">
-<a href="#risk" class="tile"><small>Fatigue risk</small><span class="num">${LEVEL[level]}</span><span>${advice}</span></a>
-<a href="#form" class="tile"><small>Form</small><span class="num">${sign(next)}%</span><span>${band(next)[2]}. ${band(next)[3]}</span></a>
-<a href="#ftp" class="tile"><small>FTP, estimated</small><span class="num">${ftp ? `${int(ftp.w)}<small>W</small>` : '–'}</span><span>${wkg ? `${wkg.toFixed(1)} W/kg. ` : ''}${ftp && before.v > ftp.w * 1.03 ? `Your best this year was ${int(before.v)} W, in ${day(before.d, { month: 'long' })}.` : ftp ? 'Your best this year.' : 'Needs a ride with a power meter.'}</span></a>
-<a href="#vo2" class="tile"><small>VO₂ max</small><span class="num">${newest ? newest.v.toFixed(1) : '–'}</span><span>${!newest ? 'Garmin has none for this year.' : newest.v < top.v - 0.5 ? `Your best this year was ${top.v.toFixed(1)}, in ${day(top.d, { month: 'long' })}.` : 'Your best this year.'}</span></a></div>
+<a href="#risk" class="tile"><small>Fatigue risk</small><span class="num">${LEVEL[level]}</span><span class="muted">${advice}</span></a>
+<a href="#form" class="tile"><small>Form</small><span class="num">${sign(next)}%</span><span class="muted">${band(next)[2]}</span></a>
+<a href="#ftp" class="tile"><small>FTP</small><span class="num">${ftp ? `${int(ftp.w)}<small>W</small>` : '–'}</span><span class="muted">${wkg ? `${wkg.toFixed(1)} W/kg` : ftp ? 'Estimated' : 'Needs power data'}</span></a>
+<a href="#vo2" class="tile"><small>VO₂ max</small><span class="num">${newest ? newest.v.toFixed(1) : '–'}</span><span class="muted">${newest ? (newest.v < top.v - 0.5 ? `Best ${top.v.toFixed(1)}` : 'Best this year') : 'No Garmin value'}</span></a></div>
 ${loadSection()}
 <section id="form"><div class="head"><h2>Fitness, fatigue and form</h2><div class="seg" id="range" role="group" aria-label="Period"><button data-v="42" aria-pressed="false">6 weeks</button><button data-v="91" aria-pressed="false">3 months</button><button data-v="182" aria-pressed="true">6 months</button><button data-v="365" aria-pressed="false">1 year</button></div></div>
+<div class="meters"><div><small>Fitness</small><b class="num">${int(today.fit)}</b></div><div><small>Fatigue</small><b class="num">${int(today.tired)}</b></div><div><small>Form</small><b class="num">${sign(next)}%</b></div>${C.yearAgo ? `<div><small>Year ago</small><b class="num">${int(C.yearAgo.v)}</b></div>` : ''}</div>
 <div class="keys" id="keys" aria-live="off"></div><canvas id="aurora" role="img" aria-label="Fitness and fatigue, with the next 8 weeks if you follow the plan"></canvas>
-<p class="keys"><b>Form</b><small>Fitness minus fatigue, as a share of your fitness</small></p><canvas id="strip" role="img" aria-label="Form over the same period"></canvas>
-<p class="muted wideText">Fitness is ${int(today.fit)} now${C.yearAgo ? ` and was ${int(C.yearAgo.v)} a year ago` : ''}. It’s your average daily load over about 6 weeks; fatigue is the same over about a week. The golden stars show the plan: reach your weekly target, then add 10% each week, for about ${int(C.plan.at(-1).v)} in 8 weeks.</p></section>
-<div class="two"><section id="risk"><h2>Fatigue risk: ${LEVEL[level].toLowerCase()}</h2><p class="wideText">${advice} ${rested && fresh ? `If you rest completely, you’ll be out of the tired zone by ${day(rested.d, { weekday: 'long' })} and fresh by ${day(fresh.d, { weekday: 'long', day: 'numeric', month: 'long' })}.` : fresh ? `If you rest completely, you’ll be fresh by ${fresh.d === C.plus(C.today, 1) ? 'tomorrow' : day(fresh.d, { weekday: 'long', day: 'numeric', month: 'long' })}.` : ''}</p><ul class="risks">${risks.map(row).join('')}</ul></section>
-<section><h2>Your limit tomorrow</h2><p class="limit"><span class="num">${int(room)}</span> training load</p><p class="muted">${room < 5 ? 'Any more training would push you into overreaching.' : `About ${hm(Math.min(minutes, 360) * 60)} at an easy pace${minutes > 360 ? ' or more' : ''}. Beyond that, you’d be overreaching. It’s a ceiling, not a goal.`}</p>
+<p class="keys"><b>Form</b></p><canvas id="strip" role="img" aria-label="Form over the same period"></canvas></section>
+<div class="two"><section id="risk"><h2>Fatigue risk: ${LEVEL[level].toLowerCase()}</h2><p class="muted">${advice}${fresh ? ` Fresh by ${fresh.d === C.plus(C.today, 1) ? 'tomorrow' : day(fresh.d, { weekday: 'short', day: 'numeric', month: 'short' })}.` : ''}</p><ul class="risks">${risks.map(row).join('')}</ul></section>
+<section><h2>Limit tomorrow</h2><p class="limit"><span class="num">${int(room)}</span> load</p><p class="muted">${room < 5 ? 'Already at the ceiling.' : `About ${hm(Math.min(minutes, 360) * 60)} easy.`}</p>
 <h2 class="gap">Work on this</h2><ul class="tips">${[
-    ftp &&
-      data.ftp &&
-      data.ftp > ftp.w * 1.08 && [
-        'Test your FTP',
-        `Strava has ${data.ftp} W, but your recent rides only support ${int(ftp.w)} W. Do an all-out 20-minute test when you’re fresh, then update it.`,
-      ],
-    mixed[1] / mixAll > 0.35 && [
-      'Make easy days easier',
-      `${int((mixed[1] / mixAll) * 100)}% of your time was in the middle zone: tiring, but less useful than easy or hard.`,
-    ],
-    ...C.tips,
+    ftp && data.ftp && data.ftp > ftp.w * 1.08 && ['Test your FTP', `Strava ${data.ftp} W · recent rides ${int(ftp.w)} W`],
+    mixed[1] / mixAll > 0.35 && ['Make easy days easier', `${int((mixed[1] / mixAll) * 100)}% in the middle zone`],
+    ...C.tips.map(([a]) => [a, '']),
   ]
     .filter(Boolean)
     .slice(0, 5)
-    .map(([a, b]) => `<li><b>${a}</b><span class="muted">${b}</span></li>`)
+    .map(([a, b]) => `<li><b>${a}</b>${b ? `<span class="muted">${b}</span>` : ''}</li>`)
     .join('')}</ul></section></div>
-<section id="ftp"${ftp ? '' : ' hidden'}><div class="two flush"><div><h2>FTP</h2><p class="wideText muted">The power you could hold for about an hour, estimated from your best rides in the 90 days before each date.${ftp ? ` Today’s comes from ${ftp.best} W for ${span(ftp.s)} on ${day(ftp.d)}. It can read low if you haven’t gone all-out lately.` : ''}</p><div id="ftpChart"></div></div>
-<div><h2>Your power zones</h2><table class="tight"><tbody>${ftp ? POWER.map(([l, , b], i) => `<tr><td>${i + 1}. ${l}</td><td><b>${i === 0 ? `up to ${int(ftp.w * b)}` : b > 2 ? `${int(ftp.w * POWER[i - 1][2]) + 1} and up` : `${int(ftp.w * POWER[i - 1][2]) + 1} to ${int(ftp.w * b)}`} W</b></td></tr>`).join('') : ''}</tbody></table></div></div></section>
+<section id="ftp"${ftp ? '' : ' hidden'}><div class="two flush"><div><h2>FTP</h2><div class="meters tight"><div><small>Now</small><b class="num">${ftp ? int(ftp.w) : '–'}<small>W</small></b></div>${ftp ? `<div><small>From</small><b>${ftp.best} W · ${span(ftp.s)}</b></div>` : ''}${data.ftp ? `<div><small>Strava</small><b class="num">${data.ftp}<small>W</small></b></div>` : ''}</div><div id="ftpChart"></div></div>
+<div><h2>Power zones</h2>${ftp ? zoneBar(ftp.w) : ''}</div></div></section>
 <section${tried.length ? '' : ' hidden'}><div class="head"><h2>Best power</h2><div class="seg" id="versus" role="group" aria-label="Compare with"><button data-v="p" aria-pressed="true">90 days before</button><button data-v="y" aria-pressed="false">Best of the year</button></div></div><div class="legend"><span><i style="background:var(--l-power)"></i>Last 90 days</span><span><i style="background:var(--l-altitude)"></i><span id="vsName"></span></span></div><div id="curve"></div></section>
-<div class="two"><section id="vo2"${newest ? '' : ' hidden'}><h2>VO₂ max</h2><p class="muted wideText">From Garmin. The most oxygen you can use, and a good summary of your endurance. ${vNow.map(([l, v]) => `${l}: ${v.v.toFixed(1)}, ${day(v.d)}`).join('. ')}.</p><div class="legend"><span><i style="background:var(--run)"></i>Running</span><span><i style="background:var(--ride)"></i>Cycling</span></div><div id="vo2Chart"></div></section>
-<section><h2>Easy and hard training</h2><p class="muted wideText">Last 12 weeks, for sessions with zones from Garmin: ${MIX.map(([l], i) => `${int((mixed[i] / mixAll) * 100)}% ${l.toLowerCase()}`).join(', ')}. A common guide is about 80% easy.</p><div class="legend">${MIX.map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join('')}</div><div id="mixChart"></div></section></div>
+<div class="two"><section id="vo2"${newest ? '' : ' hidden'}><h2>VO₂ max</h2><div class="meters tight">${vNow.map(([l, v]) => `<div><small>${l}</small><b class="num">${v.v.toFixed(1)}</b></div>`).join('')}</div><div class="legend"><span><i style="background:var(--run)"></i>Running</span><span><i style="background:var(--ride)"></i>Cycling</span></div><div id="vo2Chart"></div></section>
+<section><h2>Easy and hard training</h2><div class="mix" role="img" aria-label="${MIX.map(([l], i) => `${int((mixed[i] / mixAll) * 100)}% ${l.toLowerCase()}`).join(', ')}">${MIX.map(([l, c], i) => `<span style="width:${(mixed[i] / mixAll) * 100}%;background:${c}" title="${l}"></span>`).join('')}</div><div class="legend">${MIX.map(([l, c], i) => `<span><i style="background:${c}"></i>${l} ${int((mixed[i] / mixAll) * 100)}%</span>`).join('')}</div><div id="mixChart"></div></section></div>
 <section><h2>Last 4 weeks compared</h2><table><thead><tr><th></th><th>Now</th><th>4 weeks before</th><th class="hide">A year ago</th><th>Trend</th></tr></thead><tbody>${C.table
     .map(([l, a, b, y, f, s, e]) => {
       const [t, k] = C.trend(a, b, s, e),
         q = v => (v == null ? '–' : f(v))
       return `<tr><td>${l}</td><td><b>${q(a)}</b></td><td>${q(b)}</td><td class="hide">${q(y)}</td><td><span class="tag ${k}">${t}</span></td></tr>`
     })
-    .join('')}</tbody></table></section>
-<p class="muted wideText"><small>Fitness, fatigue, form, FTP and fatigue risk are calculated here from your own data. They’re guides, not medical advice. ${guessed} of ${activities.length} activities had no heart rate, so their load is estimated from power when there is some, or from their length. ${activities.filter(a => a.source).length} are only on Strava.</small></p>`
+    .join('')}</tbody></table></section>`
   root.addEventListener('click', e => {
     const a = e.target.closest('.tile')
     if (a) {

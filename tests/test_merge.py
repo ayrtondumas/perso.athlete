@@ -94,3 +94,4 @@ def test_strava_alone_is_enough(strava_session):
     assert len(data["days"]) == 365 and data["days"][-1] == {"d": "2027-01-15"}
     assert data["power"] == [{"id": 90, "day": "2027-01-10", "curve": {"5": 600}}]
     assert (data["ftp"], data["zones"]) == (250, [])
+    assert data["activities"][0]["work"] is None

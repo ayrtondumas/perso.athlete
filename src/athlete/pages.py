@@ -162,8 +162,8 @@ def app() -> str:
         "Athlete",
         "sky.js",
         """<nav></nav>
-    <div class="actions"><button id="refresh" title="Get the latest from Garmin and Strava">Refresh</button>
-      <button id="theme"></button><a href="/account">Account</a></div></header>
+    <div class="actions"><button id="refresh" class="icon" type="button" title="Get the latest from Garmin and Strava" aria-label="Refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-2.4-5.9"/><path d="M20.5 4.5v5h-5"/></svg></button>
+      <button id="theme" class="icon" type="button"></button><a href="/account">Account</a></div></header>
   <div id="notice" role="status" hidden></div>
   <main class="full" id="app"><noscript><p class="wait">Athlete needs JavaScript to draw your data.</p></noscript></main>""",
     )
