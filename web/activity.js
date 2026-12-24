@@ -1,13 +1,96 @@
-import { $, $$, SPORTS, activities, avg, data, day, esc, filter, hm, int, km, onSeg, route, title } from './lib.js'
+import { $, $$, SPORTS, activities, avg, data, day, esc, hm, int, km, onSeg, route, title } from './lib.js'
 import { calm, clamp, decode } from './canvas.js'
 import { FONTS, FRANCE, PATHS, PEAKS, SWITZERLAND, coarse } from './ground.js'
 import { Map as Globe, Marker, NavigationControl, LngLatBounds } from 'maplibre-gl'
+import { WORK, workOf } from './work.js'
 
 const HUE = { ride: '#a98be8', run: '#ff9a57', swim: '#54b6f0', mountain: '#4fd394', other: '#b7afbd' }
 const ZONE = [1, 2, 3, 4, 5].map(i => `var(--z${i})`)
 const HEAT = ['#fff3b0', '#ffc24d', '#ff7a3d', '#e02b4b', '#8f1050']
 export const SLOPE = ['#2f8fe0', '#a5d3f7', '#ffffff', '#ffab7a', '#e02b4b']
 const KIND = { ride: 'Ride', run: 'Run', swim: 'Swim', mountain: 'Mountain', other: 'Other' }
+const ICONS = {
+  '': '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.2" y="4.2" width="6.2" height="6.2" rx="1.4"/><rect x="13.6" y="4.2" width="6.2" height="6.2" rx="1.4"/><rect x="4.2" y="13.6" width="6.2" height="6.2" rx="1.4"/><rect x="13.6" y="13.6" width="6.2" height="6.2" rx="1.4"/></svg>',
+  ride: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="16.5" r="3.2"/><circle cx="17.5" cy="16.5" r="3.2"/><path d="M6.5 16.5 10 8.5h4.2l3.3 8M10 8.5 8.2 5.8H6M14.2 8.5l1.6-3.2h2.4"/></svg>',
+  run: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="14.2" cy="5.2" r="1.8"/><path d="M8 20.2 10.4 14l2.2 1.6 1.3 4.6M10.4 14 8.2 11.2 12 9.4l3.4 1.2 2.4 3.2M12 9.4 10.6 6.8"/></svg>',
+  swim: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="16.4" cy="7.2" r="1.7"/><path d="M4 15.2c1.4-1.2 2.6-1.2 4 0s2.6 1.2 4 0 2.6-1.2 4 0 2.6 1.2 4 0M4 18.6c1.4-1.2 2.6-1.2 4 0s2.6 1.2 4 0 2.6-1.2 4 0 2.6 1.2 4 0M8.2 13.4 12 9.8l3.2 1.4"/></svg>',
+  mountain: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 18.5 6.2-11 3.1 5.2 2.1-3.2 5.6 9z"/><path d="m8.2 11.2 1.5-2.6 1.6 2.4"/></svg>',
+  other: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.2"/><path d="M12 8.4v4.2l2.6 1.6"/></svg>',
+}
+const SPORT_OPTIONS = [['', 'All'], ...Object.entries(SPORTS).map(([k, [l]]) => [k, l])]
+const sportPick = () =>
+  `<div class="pick" id="fs"><button type="button" class="pick-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Activity style"><span class="pick-ico">${ICONS['']}</span><span class="pick-name">All</span></button><ul class="pick-menu" role="listbox" hidden>${SPORT_OPTIONS.map(
+    ([k, l], i) =>
+      `<li role="option" tabindex="-1" data-v="${k}" aria-selected="${i === 0}"><span class="pick-ico">${ICONS[k]}</span>${l}</li>`,
+  ).join('')}</ul></div>`
+function bindPick(root, fn) {
+  const button = $('button', root),
+    menu = $('[role=listbox]', root),
+    options = $$('[role=option]', root)
+  let active = 0
+  const close = () => {
+    menu.hidden = true
+    button.setAttribute('aria-expanded', 'false')
+  }
+  const paint = value => {
+    const i = Math.max(
+      0,
+      options.findIndex(o => o.dataset.v === value),
+    )
+    active = i
+    options.forEach((o, n) => o.setAttribute('aria-selected', n === i))
+    $('.pick-ico', button).innerHTML = ICONS[value]
+    $('.pick-name', button).textContent = SPORT_OPTIONS[i][1]
+    button.setAttribute('aria-label', `Activity style, ${SPORT_OPTIONS[i][1]}`)
+  }
+  const choose = value => {
+    paint(value)
+    close()
+    button.focus()
+    fn(value)
+  }
+  const open = () => {
+    menu.hidden = false
+    button.setAttribute('aria-expanded', 'true')
+    options[active].focus()
+  }
+  button.onclick = () => (menu.hidden ? open() : close())
+  button.onkeydown = e => {
+    if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      open()
+    }
+  }
+  menu.onkeydown = e => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      close()
+      button.focus()
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      active = (active + (e.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length
+      options[active].focus()
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      active = 0
+      options[0].focus()
+    } else if (e.key === 'End') {
+      e.preventDefault()
+      active = options.length - 1
+      options[active].focus()
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      choose(options[active].dataset.v)
+    }
+  }
+  menu.onclick = e => {
+    const option = e.target.closest('[role=option]')
+    if (option) choose(option.dataset.v)
+  }
+  document.addEventListener('pointerdown', e => {
+    if (!root.contains(e.target)) close()
+  })
+}
 const EFFECT = {
   AEROBIC_BASE: 'It built your endurance.',
   RECOVERY: 'It helped you recover.',
@@ -66,12 +149,13 @@ export function list(root, reload) {
     text = '',
     order = 'day',
     shown = 40
-  root.innerHTML = `<h1 id="count"></h1><div class="tools">${filter('fs')}<input type="search" id="find" placeholder="Search by name or place" aria-label="Search activities"><select id="order" aria-label="Sort by"><option value="day">Newest first</option><option value="distance">Longest distance</option><option value="time">Longest time</option><option value="elevationGain">Most climbing</option><option value="activityTrainingLoad">Hardest</option></select><button class="btn" id="reload">Reload activities</button></div><div id="rows"></div><button class="more" id="more">Show more</button>`
+  root.innerHTML = `<h1 id="count"></h1><div class="tools">${sportPick()}<input type="search" id="find" placeholder="Search by name or place" aria-label="Search activities"><select id="order" aria-label="Sort by"><option value="day">Newest first</option><option value="distance">Longest distance</option><option value="time">Longest time</option><option value="elevationGain">Most climbing</option><option value="activityTrainingLoad">Hardest</option></select><button class="btn" id="reload">Reload activities</button></div><div id="rows"></div><button class="more" id="more">Show more</button>`
   const value = a => (order === 'time' ? moving(a) : a[order] || 0)
   const row = a => {
     const cell = (l, v, c = '') => `<span class="v ${c}">${v ? `<b>${v}</b><small>${l}</small>` : ''}</span>`,
       [label, fmt] = speedOf(a.sport)
-    return `<a class="row" href="#activities/${a.activityId}" style="--c:var(--${a.sport})"><span class="pic">${a.line ? route(a, 92, 60, 5) : '<i></i>'}</span><span><b class="t">${title(a)}</b><small>${day(a.day, { weekday: 'short', day: 'numeric', month: 'short', year: a.day.slice(0, 4) === data.today.slice(0, 4) ? undefined : 'numeric' })}, ${KIND[a.sport].toLowerCase()}${indoor(a) && a.sport === 'ride' ? ' indoors' : ''}</small></span>${cell('distance', a.distance > 0 && far(a, a.distance))}${cell('time', hm(moving(a)))}${cell(label.toLowerCase(), a.distance > 0 && moving(a) && fmt(a.distance / moving(a)), 'm')}${cell('climb', a.elevationGain > 20 && `${int(a.elevationGain)} m`, 'm')}${cell(a.guess || a.source ? 'load, estimated' : 'load', a.activityTrainingLoad && int(a.activityTrainingLoad), 'm')}</a>`
+    const work = workOf(a, data)
+    return `<a class="row" href="#activities/${a.activityId}" style="--c:var(--${a.sport})"><span class="pic">${a.line ? route(a, 92, 60, 5) : '<i></i>'}</span><span class="who"><span class="topline"><b class="t">${title(a)}</b>${work ? `<span class="work work-${work}">${WORK[work]}</span>` : ''}</span><small>${day(a.day, { weekday: 'short', day: 'numeric', month: 'short', year: a.day.slice(0, 4) === data.today.slice(0, 4) ? undefined : 'numeric' })}, ${KIND[a.sport].toLowerCase()}${indoor(a) && a.sport === 'ride' ? ' indoors' : ''}</small></span>${cell('distance', a.distance > 0 && far(a, a.distance))}${cell('time', hm(moving(a)))}${cell(label.toLowerCase(), a.distance > 0 && moving(a) && fmt(a.distance / moving(a)), 'm')}${cell('climb', a.elevationGain > 20 && `${int(a.elevationGain)} m`, 'm')}${cell(a.guess || a.source ? 'load, estimated' : 'load', a.activityTrainingLoad && int(a.activityTrainingLoad), 'm')}</a>`
   }
   const found = () =>
     activities
@@ -110,7 +194,7 @@ export function list(root, reload) {
     shown = 40
     draw()
   }
-  onSeg($('#fs', root), v => {
+  bindPick($('#fs', root), v => {
     sport = v
     reset()
   })

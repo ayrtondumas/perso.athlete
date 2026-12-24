@@ -502,11 +502,26 @@ body:has(main.full) {
 .row .route path {
   stroke: var(--c);
 }
+.row .who {
+  min-width: 0;
+}
+.row .topline {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
 .row b.t {
   display: block;
+  flex: 1 1 auto;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.row .work {
+  flex: 0 0 auto;
+  margin-left: 0;
 }
 .row .v small {
   display: block;
@@ -1898,6 +1913,196 @@ progress {
 @media (max-width: 480px) {
   .d .word {
     display: none;
+  }
+}
+
+.actions button.icon {
+  width: 2.55rem;
+  height: 2.55rem;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.actions button.icon svg,
+.pick-ico svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#refresh[aria-busy='true'] svg {
+  animation: spin 0.75s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.pick {
+  position: relative;
+  min-width: 9.5rem;
+}
+.pick-btn,
+.pick-menu [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  background: var(--field);
+  border: 1px solid var(--edge);
+  color: inherit;
+  width: 100%;
+  text-align: left;
+}
+.pick-btn {
+  justify-content: flex-start;
+}
+.pick-btn::after {
+  content: '';
+  margin-left: auto;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 1.8px solid currentColor;
+  border-bottom: 1.8px solid currentColor;
+  transform: rotate(45deg) translateY(-1px);
+}
+.pick-menu {
+  position: absolute;
+  z-index: 8;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  min-width: 100%;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  border-radius: 1rem;
+  background: var(--background);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 28px #0004;
+}
+.pick-menu[hidden] {
+  display: none;
+}
+.pick-menu [role='option'] {
+  border: 0;
+  background: none;
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+.pick-menu [role='option'][aria-selected='true'],
+.pick-menu [role='option']:hover,
+.pick-menu [role='option']:focus-visible {
+  background: var(--tile);
+}
+.pick-ico {
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+}
+.work {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  vertical-align: 0.05em;
+  background: var(--tile);
+  color: var(--text);
+}
+.work-recovery {
+  background: color-mix(in srgb, var(--mountain) 22%, var(--tile));
+}
+.work-base {
+  background: color-mix(in srgb, var(--ride) 22%, var(--tile));
+}
+.work-tempo {
+  background: color-mix(in srgb, var(--l-temp) 24%, var(--tile));
+}
+.work-threshold {
+  background: color-mix(in srgb, var(--run) 24%, var(--tile));
+}
+.work-vo2,
+.work-anaerobic {
+  background: color-mix(in srgb, var(--l-hr) 24%, var(--tile));
+}
+.meters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 0.8rem 0 0.4rem;
+}
+.meters.tight {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.meters div {
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.9rem;
+  background: var(--field);
+}
+.meters small {
+  display: block;
+}
+.meters .num,
+.meters b {
+  font-size: 1.25rem;
+}
+.bar.week {
+  margin: 0.2rem 0 0.9rem;
+}
+.zones {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.8rem;
+}
+.zone {
+  display: grid;
+  grid-template-columns: 6.4rem 1fr auto;
+  gap: 0.55rem;
+  align-items: center;
+}
+.zone i {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+}
+.zone b {
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+.mix {
+  display: flex;
+  height: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--tile);
+  margin: 0.7rem 0 0.55rem;
+}
+.mix span {
+  display: block;
+  min-width: 0;
+}
+@media (max-width: 860px) {
+  .meters,
+  .meters.tight {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pick {
+    flex: 1 1 100%;
+  }
+  .row .work {
+    font-size: 0.72rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #refresh[aria-busy='true'] svg {
+    animation: none;
   }
 }
 .plan > .head {
