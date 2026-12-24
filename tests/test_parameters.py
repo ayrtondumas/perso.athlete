@@ -1,0 +1,46 @@
+from unittest.mock import Mock
+
+import pytest
+
+from athlete.parameters import Parameters
+
+
+@pytest.fixture
+def ssm():
+    ssm = Mock()
+    ssm.get_parameter.return_value = {"Parameter": {"Value": " value\n"}}
+    return ssm
+
+
+@pytest.fixture
+def timer():
+    return Mock(return_value=100.0)
+
+
+@pytest.fixture
+def parameters(ssm, timer):
+    return Parameters(ssm, ttl_seconds=300, clock=timer)
+
+
+def test_reads_the_full_name_once_while_cached(parameters, ssm):
+    # given
+    parameters("/clients/google/client_id")
+
+    # when
+    value = parameters("/clients/google/client_id")
+
+    # then
+    assert value == "value"
+    ssm.get_parameter.assert_called_once_with(Name="/clients/google/client_id", WithDecryption=True)
+
+
+def test_reads_again_after_the_cache_expires(parameters, ssm, timer):
+    # given
+    parameters("/shared/owner-email")
+    timer.return_value = 401.0
+
+    # when
+    parameters("/shared/owner-email")
+
+    # then
+    assert ssm.get_parameter.call_count == 2

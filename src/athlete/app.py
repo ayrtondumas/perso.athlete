@@ -70,7 +70,7 @@ class App:
         return {"statusCode": 200, "headers": {"content-type": "application/json"}, "body": '{"status": "ok"}'}
 
     def _allowed(self, email: str) -> bool:
-        return email in {item.strip().lower() for item in self._parameters("allowed-emails").split(",") if item.strip()}
+        return email in {item.strip().lower() for item in self._parameters("/shared/owner-email").split(",") if item.strip()}
 
     def _user(self, request) -> dict | None:
         user = self._signer.read("session", request.cookies.get(SESSION))

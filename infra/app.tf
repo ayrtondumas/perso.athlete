@@ -66,8 +66,13 @@ data "aws_iam_policy_document" "app" {
   }
 
   statement {
-    actions   = ["ssm:GetParameter"]
-    resources = ["arn:aws:ssm:${var.region}:${var.account_id}:parameter/athlete/*"]
+    actions = ["ssm:GetParameter"]
+    resources = [
+      "arn:aws:ssm:${var.region}:${var.account_id}:parameter/athlete/*",
+      "arn:aws:ssm:${var.region}:${var.account_id}:parameter/clients/google/*",
+      "arn:aws:ssm:${var.region}:${var.account_id}:parameter/clients/strava/*",
+      "arn:aws:ssm:${var.region}:${var.account_id}:parameter/shared/owner-email",
+    ]
   }
 }
 

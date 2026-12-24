@@ -152,7 +152,7 @@ def test_session_ends_when_it_expires(signed_in, clock):
 
 def test_session_ends_when_the_email_is_no_longer_allowed(signed_in, parameters):
     # given
-    parameters["allowed-emails"] = "friend@example.com"
+    parameters["/shared/owner-email"] = "friend@example.com"
 
     # when
     response = signed_in.get("/")

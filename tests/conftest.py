@@ -100,11 +100,11 @@ def post():
 @pytest.fixture
 def parameters():
     values = {
-        "allowed-emails": "Owner@example.com, friend@example.com",
-        "google/client_id": "google-id",
-        "google/secret": "google-secret",
-        "strava/client_id": "42",
-        "strava/secret": "strava-secret",
+        "/shared/owner-email": "Owner@example.com, friend@example.com",
+        "/clients/google/client_id": "google-id",
+        "/clients/google/secret": "google-secret",
+        "/clients/strava/client_id": "42",
+        "/clients/strava/secret": "strava-secret",
     }
     return values
 

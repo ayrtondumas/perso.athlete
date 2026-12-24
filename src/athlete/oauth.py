@@ -37,7 +37,7 @@ class Google:
     def authorize_url(self, state: str, nonce: str, verifier: str) -> str:
         return f"{self.AUTHORIZE}?" + urlencode(
             {
-                "client_id": self._parameters("google/client_id"),
+                "client_id": self._parameters("/clients/google/client_id"),
                 "redirect_uri": self._redirect_uri,
                 "response_type": "code",
                 "scope": "openid email profile",
@@ -51,13 +51,13 @@ class Google:
 
     # The ID token comes straight from Google over TLS, so OpenID Connect (3.1.3.7) lets us skip its signature.
     def identify(self, code: str, nonce: str, verifier: str) -> dict:
-        client_id = self._parameters("google/client_id")
+        client_id = self._parameters("/clients/google/client_id")
         tokens = self._post(
             self.TOKEN,
             {
                 "code": code,
                 "client_id": client_id,
-                "client_secret": self._parameters("google/secret"),
+                "client_secret": self._parameters("/clients/google/secret"),
                 "redirect_uri": self._redirect_uri,
                 "grant_type": "authorization_code",
                 "code_verifier": verifier,
@@ -95,7 +95,7 @@ class Strava:
     def authorize_url(self, state: str) -> str:
         return f"{self.AUTHORIZE}?" + urlencode(
             {
-                "client_id": self._parameters("strava/client_id"),
+                "client_id": self._parameters("/clients/strava/client_id"),
                 "redirect_uri": self._redirect_uri,
                 "response_type": "code",
                 "approval_prompt": "auto",
@@ -121,8 +121,8 @@ class Strava:
 
     def _token(self, fields: dict) -> dict:
         client = {
-            "client_id": self._parameters("strava/client_id"),
-            "client_secret": self._parameters("strava/secret"),
+            "client_id": self._parameters("/clients/strava/client_id"),
+            "client_secret": self._parameters("/clients/strava/secret"),
         }
         return self._post(self.TOKEN, {**client, **fields})
 
