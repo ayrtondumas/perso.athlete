@@ -13,18 +13,18 @@ OAUTH_SECONDS = 600
 LOGIN_WINDOW_SECONDS = 900
 LOGIN_ATTEMPTS = 10
 PASSWORD_LENGTH = range(12, 129)
+EMAIL_LENGTH = 254
 
 logger = logging.getLogger(__name__)
 
 
 class App:
-    def __init__(self, base_url, store, signer, google, strava, parameters, clock):
+    def __init__(self, base_url, store, signer, google, strava, clock):
         self._base_url = base_url
         self._store = store
         self._signer = signer
         self._google = google
         self._strava = strava
-        self._parameters = parameters
         self._clock = clock
         self._public = {
             ("GET", "/health"): self._health,
@@ -69,12 +69,8 @@ class App:
     def _health(self, request) -> dict:
         return {"statusCode": 200, "headers": {"content-type": "application/json"}, "body": '{"status": "ok"}'}
 
-    def _allowed(self, email: str) -> bool:
-        return email in {item.strip().lower() for item in self._parameters("/shared/owner-email").split(",") if item.strip()}
-
     def _user(self, request) -> dict | None:
-        user = self._signer.read("session", request.cookies.get(SESSION))
-        return user if user and self._allowed(user["email"]) else None
+        return self._signer.read("session", request.cookies.get(SESSION))
 
     def _open_session(self, user: dict) -> dict:
         token = self._signer.sign("session", user, SESSION_SECONDS)
@@ -87,13 +83,13 @@ class App:
 
     def _login(self, request) -> dict:
         email, password = request.form.get("email", "").strip().lower(), request.form.get("password", "")
-        allowed = self._allowed(email) and len(password) in PASSWORD_LENGTH
-        if allowed:
+        plausible = "@" in email and len(email) <= EMAIL_LENGTH and len(password) in PASSWORD_LENGTH
+        if plausible:
             window = int(self._clock()) // LOGIN_WINDOW_SECONDS
             ttl = (window + 2) * LOGIN_WINDOW_SECONDS
             if self._store.increment(f"LOGIN#{email}", f"WINDOW#{window}", ttl) > LOGIN_ATTEMPTS:
                 return page(pages.login("locked", email), 429)
-        record = self._store.get(f"EMAIL#{email}", "PASSWORD") if allowed else None
+        record = self._store.get(f"EMAIL#{email}", "PASSWORD") if plausible else None
         if not verify_password(password[: PASSWORD_LENGTH.stop], record):
             return page(pages.login("password", email), 401)
         return self._open_session({key: record[key] for key in ("user_id", "email", "name")})
@@ -116,7 +112,7 @@ class App:
         except OAuthError:
             logger.exception("Google sign-in failed")
             return redirect("/login?error=google")
-        return self._open_session(user) if self._allowed(user["email"]) else redirect("/login?error=private")
+        return self._open_session(user)
 
     def _flow(self, request, kind: str) -> dict | None:
         flow = self._signer.read(kind, request.cookies.get(OAUTH))

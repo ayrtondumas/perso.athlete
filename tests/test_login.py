@@ -30,17 +30,16 @@ def test_google_sign_in_opens_the_home_page(browser, google_answer, post):
 
 
 @pytest.mark.parametrize(
-    "claims, error",
+    "claims",
     [
-        ({"email": "stranger@example.com"}, "private"),
-        ({"email_verified": False}, "google"),
-        ({"aud": "another-app"}, "google"),
-        ({"iss": "https://evil.example"}, "google"),
-        ({"exp": 1}, "google"),
-        ({"nonce": "another"}, "google"),
+        {"email_verified": False},
+        {"aud": "another-app"},
+        {"iss": "https://evil.example"},
+        {"exp": 1},
+        {"nonce": "another"},
     ],
 )
-def test_google_sign_in_refuses_bad_identities(browser, google_answer, claims, error):
+def test_google_sign_in_refuses_bad_identities(browser, google_answer, claims):
     # given
     start = query_of(browser.get("/auth/google"))
     google_answer(**{"nonce": start["nonce"], **claims})
@@ -49,7 +48,7 @@ def test_google_sign_in_refuses_bad_identities(browser, google_answer, claims, e
     response = browser.get("/auth/google/callback", code="abc", state=start["state"])
 
     # then
-    assert response["headers"]["location"] == f"/login?error={error}"
+    assert response["headers"]["location"] == "/login?error=google"
     assert browser.get("/")["headers"]["location"] == "/login"
 
 
@@ -150,15 +149,22 @@ def test_session_ends_when_it_expires(signed_in, clock):
     assert response["headers"]["location"] == "/login"
 
 
-def test_session_ends_when_the_email_is_no_longer_allowed(signed_in, parameters):
+def test_each_account_only_sees_its_own_data(signed_in, google_answer, store):
     # given
-    parameters["/shared/owner-email"] = "friend@example.com"
+    store.put({"pk": "USER#google:1", "sk": "STRAVA", "athlete_name": "Owner Rider"})
+    owner_page = signed_in.get("/")["body"]
+    signed_in.cookies.clear()
+    start = query_of(signed_in.get("/auth/google"))
+    google_answer(start["nonce"], sub="2", email="friend@example.com", given_name="Alex")
+    signed_in.get("/auth/google/callback", code="abc", state=start["state"])
 
     # when
-    response = signed_in.get("/")
+    friend_page = signed_in.get("/")["body"]
 
     # then
-    assert response["headers"]["location"] == "/login"
+    assert "Owner Rider" in owner_page
+    assert "Hello Alex." in friend_page
+    assert "Owner Rider" not in friend_page
 
 
 def test_a_token_of_another_kind_is_not_a_session(browser, signer):
