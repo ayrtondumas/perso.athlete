@@ -1,5 +1,6 @@
 import { $, GET, activities, at, avg, chart, data, day, days, ftpOn, guessed, hm, int, last, onSeg, tried } from './lib.js'
 import * as C from './coach.js'
+import { loadChart, loadSection } from './load.js'
 import { calm, clamp, mix, point, stage } from './canvas.js'
 import { paint } from './theme.js'
 
@@ -199,6 +200,7 @@ export function progress(root) {
 <a href="#form" class="tile"><small>Form</small><span class="num">${sign(next)}%</span><span>${band(next)[2]}. ${band(next)[3]}</span></a>
 <a href="#ftp" class="tile"><small>FTP, estimated</small><span class="num">${ftp ? `${int(ftp.w)}<small>W</small>` : '–'}</span><span>${wkg ? `${wkg.toFixed(1)} W/kg. ` : ''}${ftp && before.v > ftp.w * 1.03 ? `Your best this year was ${int(before.v)} W, in ${day(before.d, { month: 'long' })}.` : ftp ? 'Your best this year.' : 'Needs a ride with a power meter.'}</span></a>
 <a href="#vo2" class="tile"><small>VO₂ max</small><span class="num">${newest ? newest.v.toFixed(1) : '–'}</span><span>${!newest ? 'Garmin has none for this year.' : newest.v < top.v - 0.5 ? `Your best this year was ${top.v.toFixed(1)}, in ${day(top.d, { month: 'long' })}.` : 'Your best this year.'}</span></a></div>
+${loadSection()}
 <section id="form"><div class="head"><h2>Fitness, fatigue and form</h2><div class="seg" id="range" role="group" aria-label="Period"><button data-v="42" aria-pressed="false">6 weeks</button><button data-v="91" aria-pressed="false">3 months</button><button data-v="182" aria-pressed="true">6 months</button><button data-v="365" aria-pressed="false">1 year</button></div></div>
 <div class="keys" id="keys" aria-live="off"></div><canvas id="aurora" role="img" aria-label="Fitness and fatigue, with the next 8 weeks if you follow the plan"></canvas>
 <p class="keys"><b>Form</b><small>Fitness minus fatigue, as a share of your fitness</small></p><canvas id="strip" role="img" aria-label="Form over the same period"></canvas>
@@ -509,6 +511,7 @@ export function progress(root) {
       }
     }).render()
 
+  loadChart()
   chart($('#mixChart'), 200, (w, h) => {
     const L = 40,
       hi = Math.max(...mixWeeks.map(r => sum(r.z)), 3600) * 1.08,

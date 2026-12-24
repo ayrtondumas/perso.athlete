@@ -15,6 +15,7 @@ Health and fitness tracker on `athlete.tonton.company`. It combines Garmin and S
 - Everything is stored per person in the private bucket `athlete-data-<account id>`. Details of an activity are fetched when it is opened and expire after 7 days. Disconnecting an account deletes what it shared.
 - Strava allows 100 reads per 15 minutes for the whole application, so the power history stops early and resumes at a later refresh.
 - Map images come from swisstopo, EOX and AWS. They see the area viewed, never the route.
+- The Plan tab also uses OpenFreeMap for the paths, Valhalla (run by FOSSGIS) to follow them, swisstopo for ski tours and slopes over 30°, and Photon to find places. Valhalla and swisstopo receive the points of the route being planned, and Photon the text searched for. Saved routes stay in the private bucket.
 
 ## Setup
 

@@ -95,6 +95,7 @@ def build(today: date, health: dict, garmin: list[dict], strava: dict, curves: d
         "today": str(today),
         "days": [{"d": day, **known.get(day, {})} for day in dates],
         "zones": health.get("zones") or [],
+        "hr": health.get("hr") or {},
         "activities": activities,
         "power": [
             {"id": item["activityId"], "day": item["startTimeLocal"][:10], "curve": curves[str(item["sid"])]}

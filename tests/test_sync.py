@@ -41,7 +41,8 @@ def with_garmin(store, vault, post, fetch):
         f"{G}/metrics": [{"generic": {"calendarDate": "2027-01-14", "vo2MaxPreciseValue": 53.4}, "cycling": None}],
         f"{G}/weight": {"dailyWeightSummaries": [{"summaryDate": "2027-01-13", "latestWeight": {"weight": 80400}}]},
         f"{G}/biometric": [{"sport": "DEFAULT", "zone1Floor": 99}],
-        f"{G}/sleep": [{"calendarDate": "2027-01-15", "sleepTimeSeconds": 28000}],
+        f"{G}/sleep": [{"calendarDate": "2027-01-15", "sleepTimeSeconds": 28000, "deepSleepSeconds": 6000}],
+        f"{G}/wellness": {"heartRateValues": [[1800000000000, 61], [1800000120000, None]]},
         f"{G}/activitylist": [],
     }
 
@@ -99,6 +100,8 @@ def test_a_first_load_brings_everything_together(with_garmin, with_strava, run_a
     assert end["status"] == "done" and end["changed"] and end["problems"] == {}
     assert data["days"][-1]["steps"] == 9000 and data["days"][-1]["sleep"]["total"] == 28000
     assert (data["days"][-2]["vo2_run"], data["days"][-3]["weight"]) == (53.4, 80.4)
+    assert data["days"][-1]["sleep"]["deep"] == 6000
+    assert data["hr"]["2027-01-15"] == [[1800000000000, 61]]
     assert data["activities"][0]["strava"] == "Lake ride"
     assert data["power"][0]["curve"] == {"5": 200, "15": 200, "30": 200, "60": 200}
     assert sync.ready(USER) and len(labels) == 5
@@ -133,6 +136,26 @@ def test_coming_back_later_brings_new_sessions_and_drops_deleted_ones(with_strav
     # then
     assert end["changed"]
     assert [item["strava"] for item in loaded(blobs)["activities"]] == ["Evening ride"]
+
+
+def test_health_saved_by_an_older_version_is_read_again_once(with_garmin, run_all, fetch, store, clock):
+    # given
+    run_all()
+    saved = store.get(f"USER#{USER}", "SYNC")
+    older = {key: value for key, value in json.loads(saved["state"]).items() if key != "health_version"}
+    store.put({**saved, "state": json.dumps(older)})
+    year = f"{G}/usersummary-service/v2/dailysummaries?startDate=2026-01-16"
+
+    # when
+    reads = []
+    for _ in range(2):
+        clock.now += 3600
+        fetch.calls.clear()
+        run_all()
+        reads.append(any(url.startswith(year) for url in fetch.calls))
+
+    # then
+    assert reads == [True, False]
 
 
 def test_reloading_activities_leaves_health_alone(with_garmin, with_strava, run_all, fetch):

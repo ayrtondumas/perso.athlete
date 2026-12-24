@@ -25,6 +25,9 @@ def daily(summary: dict) -> dict:
         "goal": dig(summary, "movement", "steps", "goal"),
         "rhr": dig(summary, "heartRate", "restingValue"),
         "stress": dig(summary, "stress", "avgLevel"),
+        "floors": dig(summary, "movement", "floorsAscended", "value"),
+        "active": dig(summary, "calories", "burnedActive"),
+        "bbnow": dig(summary, "bodyBattery", "latestValue"),
         "bbmax": dig(summary, "bodyBattery", "maxValue"),
         "mod": dig(summary, "intensityMinutes", "moderate"),
         "vig": dig(summary, "intensityMinutes", "vigorous"),
@@ -35,6 +38,10 @@ def night(sleep: dict) -> dict:
     return {
         "score": dig(sleep, "sleepScores", "overall", "value"),
         "total": sleep["sleepTimeSeconds"],
+        "deep": sleep.get("deepSleepSeconds"),
+        "light": sleep.get("lightSleepSeconds"),
+        "rem": sleep.get("remSleepSeconds"),
+        "awake": sleep.get("awakeSleepSeconds"),
         "start": sleep.get("sleepStartTimestampLocal"),
         "end": sleep.get("sleepEndTimestampLocal"),
     }
@@ -46,6 +53,7 @@ def variability(summary: dict) -> dict:
         "week": summary.get("weeklyAvg"),
         "lo": dig(summary, "baseline", "balancedLow"),
         "hi": dig(summary, "baseline", "balancedUpper"),
+        "status": summary.get("status"),
     }
 
 
@@ -63,6 +71,8 @@ class GarminData:
             "vo2": f"/metrics-service/metrics/maxmet/daily/{span}",
             "weight": f"/weight-service/weight/range/{span}?includeAll=true",
             "zones": "/biometric-service/heartRateZones/v2",
+            "today": f"/wellness-service/wellness/dailyHeartRate?date={end}",
+            "yesterday": f"/wellness-service/wellness/dailyHeartRate?date={end - timedelta(1)}",
         }
         answers = dict(zip(paths, self._all(token, list(paths.values()))))
         days: dict[str, dict] = {}
@@ -79,7 +89,12 @@ class GarminData:
             grams = dig(item, "latestWeight", "weight")
             if grams:
                 days.setdefault(item["summaryDate"], {})["weight"] = round(grams / 1000, 1)
-        return {"days": days, "zones": answers["zones"] or []}
+        hearts = {str(end - timedelta(1)): answers["yesterday"], str(end): answers["today"]}
+        return {
+            "days": days,
+            "zones": answers["zones"] or [],
+            "hr": {day: [beat for beat in dig(heart, "heartRateValues") or [] if beat[1]] for day, heart in hearts.items()},
+        }
 
     def sleep(self, token: str, start: date, end: date) -> dict:
         starts = [start + timedelta(offset) for offset in range(0, (end - start).days + 1, SLEEP_DAYS)]

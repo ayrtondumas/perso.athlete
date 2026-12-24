@@ -5,7 +5,7 @@ import { Map as Globe, Marker, NavigationControl, LngLatBounds } from 'maplibre-
 const HUE = { ride: '#a98be8', run: '#ff9a57', swim: '#54b6f0', mountain: '#4fd394', other: '#b7afbd' }
 const ZONE = [1, 2, 3, 4, 5].map(i => `var(--z${i})`)
 const HEAT = ['#fff3b0', '#ffc24d', '#ff7a3d', '#e02b4b', '#8f1050']
-const SLOPE = ['#2f8fe0', '#a5d3f7', '#ffffff', '#ffab7a', '#e02b4b']
+export const SLOPE = ['#2f8fe0', '#a5d3f7', '#ffffff', '#ffab7a', '#e02b4b']
 const KIND = { ride: 'Ride', run: 'Run', swim: 'Swim', mountain: 'Mountain', other: 'Other' }
 const EFFECT = {
   AEROBIC_BASE: 'It built your endurance.',
@@ -46,7 +46,7 @@ const speedOf = sport =>
       : ['Speed', v => `${(v * 3.6).toFixed(1)} km/h`, 3.6]
 const far = (a, m) => (a.sport === 'swim' ? `${int(m)} m` : km(m))
 const smooth = (v, n) => v.map((x, i) => (x == null ? null : avg(v.slice(Math.max(0, i - n), i + n + 1).filter(y => y != null))))
-const ramp = (colors, t) => {
+export const ramp = (colors, t) => {
   const p = clamp(t) * (colors.length - 1),
     i = Math.min(colors.length - 2, Math.floor(p)),
     f = p - i,
@@ -169,7 +169,20 @@ const lanesOf = (a, s) => {
   return out
 }
 
-const sat = {
+const plannedLanes = s => [
+  { k: 'altitude', l: 'Elevation', c: 'var(--l-altitude)', v: s.altitude, f: v => `${int(v)} m`, h: 130, area: true },
+  { k: 'grade', l: 'Slope', c: 'var(--l-temp)', v: s.grade_smooth, f: v => `${v.toFixed(1)}%`, h: 64 },
+]
+
+export const TERRAIN = {
+  type: 'raster-dem',
+  tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+  encoding: 'terrarium',
+  tileSize: 256,
+  maxzoom: 14,
+  attribution: 'Terrain: Mapzen, AWS',
+}
+export const sat = {
   version: 8,
   sources: {
     world: {
@@ -250,14 +263,7 @@ function globe(a, pts, tint, onPick) {
     map.easeTo({ ...c, zoom: Math.min(16, c.zoom - 0.15), pitch: 54, duration: calm ? 0 : ms })
   }
   map.on('style.load', () => {
-    map.addSource('dem', {
-      type: 'raster-dem',
-      tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-      encoding: 'terrarium',
-      tileSize: 256,
-      maxzoom: 14,
-      attribution: 'Terrain: Mapzen, AWS',
-    })
+    map.addSource('dem', TERRAIN)
     map.setTerrain({ source: 'dem', exaggeration: 1.3 })
     map.setSky({
       'sky-color': '#24344f',
@@ -452,8 +458,8 @@ function globe(a, pts, tint, onPick) {
   }
 }
 
-function charts(root, a, s, onMove, onRange) {
-  const lanes = lanesOf(a, s),
+export function charts(root, a, s, onMove, onRange, planned = false) {
+  const lanes = planned ? plannedLanes(s) : lanesOf(a, s),
     n = s.time.length,
     L = 46,
     R = 6
@@ -500,7 +506,7 @@ function charts(root, a, s, onMove, onRange) {
       }
       const top = Math.max(...l.v.filter(v => v != null)),
         low = Math.min(...l.v.filter(v => v != null))
-      e.innerHTML = `<span class="muted">${l.area ? `${l.f(low)} to ${l.f(top)}` : `average ${l.f(l.mean || mean(l, 0, n - 1))}, ${l.l === 'Pace' ? 'fastest' : 'max'} ${l.f(top)}`}</span>`
+      e.innerHTML = `<span class="muted">${l.area ? `${l.f(low)} to ${l.f(top)}` : planned ? `up to ${l.f(top)}` : `average ${l.f(l.mean || mean(l, 0, n - 1))}, ${l.l === 'Pace' ? 'fastest' : 'max'} ${l.f(top)}`}</span>`
     })
   const draw = () => {
     w = root.clientWidth

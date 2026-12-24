@@ -51,6 +51,36 @@ export const activities = raw.map(a => {
   const g = byPower(a) || (perHour[a.sport] * dur(a)) / 3600
   return !a.averageHR && g > (a.activityTrainingLoad || 0) ? { ...a, activityTrainingLoad: g, guess: true } : a
 })
+const effort = a => {
+  const zone = i => a[`hrTimeInZone_${i}`] || 0
+  return (zone(2) + zone(3) + 2 * (zone(4) + zone(5))) / 60
+}
+// Sessions that only Strava knows are compared with Garmin sessions of the same sport and the closest heart rate.
+function similar(a, measure) {
+  const known = activities.filter(b => b.source !== 'strava' && b.sport === a.sport && dur(b) > 600 && b.averageHR && measure(b)),
+    near = a.averageHR ? known.sort((b, c) => Math.abs(b.averageHR - a.averageHR) - Math.abs(c.averageHR - a.averageHR)) : known,
+    rates = near
+      .slice(0, 15)
+      .map(b => measure(b) / dur(b))
+      .sort((b, c) => b - c)
+  return rates.length ? rates[rates.length >> 1] * dur(a) : 0
+}
+const missing = {}
+for (const a of activities)
+  if (a.source === 'strava') {
+    const m = (missing[a.day] ||= { active: 0, minutes: 0 })
+    m.active += similar(a, b => b.calories)
+    m.minutes += similar(a, effort)
+  }
+// Garmin's total for today can lag behind the sessions it already has.
+const complete = (d, name, value, measure) => {
+  const own =
+      d.d === data.today
+        ? activities.filter(a => a.day === d.d && a.source !== 'strava').reduce((sum, a) => sum + (measure(a) || 0), 0)
+        : 0,
+    total = Math.max(value || 0, own) + (missing[d.d]?.[name] || 0)
+  return value == null && !total ? null : Math.round(total)
+}
 export const guessed = activities.filter(a => a.guess).length
 export const $ = (s, r = document) => r.querySelector(s)
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)]
@@ -74,8 +104,8 @@ export const GET = {
   bb: d => d.bbmax,
   stress: d => (d.stress > 0 ? d.stress : null),
   steps: d => d.steps,
-  active: d => d.active,
-  minutes: d => (d.mod == null ? null : d.mod + 2 * d.vig),
+  active: d => complete(d, 'active', d.active, a => a.calories),
+  minutes: d => complete(d, 'minutes', d.mod == null ? null : d.mod + 2 * d.vig, effort),
   weight: d => d.weight,
   run: d => d.vo2_run,
   bike: d => d.vo2_bike,

@@ -2,13 +2,17 @@ import { $, $$, GET, SPORTS, activities, avg, clock, data, day, days, hm, int, l
 import { close, list as listAll, show } from './activity.js'
 import * as C from './coach.js'
 import { paint, themeButton } from './theme.js'
+import { closePlan, openPlan } from './plan.js'
+import { health } from './health.js'
 import { progress } from './progress.js'
 import { refresh, watch } from './refresh.js'
 import { calm, clamp, mix, point, stage } from './canvas.js'
 $('#app').innerHTML =
   `<section id="tab-sky"><div class="stage"><div class="say"><div class="seg" id="zoom" role="group" aria-label="Period"><button data-v="1" aria-pressed="true">Today</button><button data-v="7" aria-pressed="false">Week</button><button data-v="28" aria-pressed="false">Month</button><button data-v="365" aria-pressed="false">Year</button></div><div id="info" aria-live="polite" style="display:grid;gap:.8rem"></div></div><canvas id="dial" role="img" aria-label="Sleep and training on a 24-hour dial"></canvas></div></section>
+<section id="tab-health"><div class="prog"></div></section>
 <section id="tab-progress"><div class="prog"></div></section>
-<section id="tab-activities"><div class="acts"></div><div class="one" hidden></div></section>`
+<section id="tab-activities"><div class="acts"></div><div class="one" hidden></div></section>
+<section id="tab-plan"></section>`
 const tau = Math.PI * 2,
   by = {}
 for (const a of activities) (by[a.day] ||= []).push(a)
@@ -291,7 +295,11 @@ stage(T, (c, w, h, t, dt) => {
     c.font = '700 14px Mingzat'
     const a = ang(usualStart + 0.4)
     c.textAlign = Math.cos(a) < -0.3 ? 'right' : Math.cos(a) > 0.3 ? 'left' : 'center'
-    c.fillText(`Next, around ${at(usualStart)}`, clamp(cx + Math.cos(a) * (B + 34), small ? 66 : Math.min(27 * 16, w * 0.42) + 190, w - 66), cy + Math.sin(a) * (B + 38))
+    c.fillText(
+      `Next, around ${at(usualStart)}`,
+      clamp(cx + Math.cos(a) * (B + 34), small ? 66 : Math.min(27 * 16, w * 0.42) + 190, w - 66),
+      cy + Math.sin(a) * (B + 38),
+    )
     c.textAlign = 'center'
   }
   c.globalAlpha = 1
@@ -346,16 +354,18 @@ stage(T, (c, w, h, t, dt) => {
       }
   }
 })
-progress($('.prog'))
+health($('#tab-health .prog'))
+progress($('#tab-progress .prog'))
 listAll($('.acts'), () => refresh('activities'))
 let kept = 0
 const openPage = () => {
+  if (location.hash.slice(1) !== 'plan') closePlan()
   const [tab, id] = location.hash.slice(1).split('/'),
     one = tab === 'activities' && id
   if (!$('.acts').hidden) kept = lastY
   $('.acts').hidden = !!one
   $('.one').hidden = !one
-  document.title = one ? 'Activity, Athlete' : 'Athlete'
+  document.title = one ? 'Activity, Athlete' : tab === 'plan' ? 'Plan, Athlete' : 'Athlete'
   if (one) {
     show($('.one'), id)
     scrollTo(0, 0)
@@ -363,6 +373,7 @@ const openPage = () => {
     close()
     $('.one').innerHTML = ''
     if (tab === 'activities') scrollTo({ top: kept, behavior: 'instant' })
+    if (tab === 'plan') openPlan($('#tab-plan'))
   }
 }
 let lastY = 0
@@ -376,8 +387,10 @@ addEventListener(
 info()
 const TABS = [
   ['sky', 'Sky'],
+  ['health', 'Health'],
   ['progress', 'Progress'],
   ['activities', 'Activities'],
+  ['plan', 'Plan'],
 ]
 $('nav').innerHTML = TABS.map(([k, l]) => `<a href="#${k}">${l}</a>`).join('')
 const go = () => {

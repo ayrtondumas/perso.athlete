@@ -9,6 +9,7 @@ from athlete.blobs import Blobs
 from athlete.garmin import Garmin
 from athlete.garmin_data import GarminData
 from athlete.oauth import Google, Strava
+from athlete.plans import Plans
 from athlete.parameters import Parameters, Vault
 from athlete.security import Signer
 from athlete.store import DynamoStore
@@ -32,6 +33,7 @@ _app = App(
     _strava,
     _garmin,
     Sync(_store, _blobs, _garmin, GarminData(), _strava, StravaData(), time.time),
+    Plans(_blobs),
     time.time,
 )
 
