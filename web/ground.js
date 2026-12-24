@@ -9,6 +9,8 @@ const FRENCH = [-5.2, 41.3, 9.7, 51.1]
 const SWISS = [5.95, 45.81, 10.5, 47.81]
 const BLOCK = 8
 const VOID = 60
+const PALE = 250
+const PLAIN = 2000
 
 const open = async photo => {
   const context = new OffscreenCanvas(SIZE, SIZE).getContext('2d', { willReadFrequently: true })
@@ -17,21 +19,45 @@ const open = async photo => {
 }
 const colours = (context, x, y, size) => new Uint32Array(context.getImageData(x, y, size, size).data.buffer)
 
-// Past the border IGN sends plain white: those blocks become clear so the image below shows. A few white blocks are just snow.
+// Some browsers alter a few pixels when a page reads an image, so a block is empty when most of it is pure white and none of it is darker.
+const isEmpty = pixels => {
+  let white = 0
+  for (const pixel of pixels) {
+    if (pixel === 0xffffffff) white++
+    else if ((pixel & 0xff) < PALE || ((pixel >> 8) & 0xff) < PALE || ((pixel >> 16) & 0xff) < PALE) return false
+  }
+  return white > pixels.length * 0.7
+}
+const blank = photo => photo.byteLength < PLAIN
+
+// Past the border IGN sends plain white: those areas become clear so the image below shows. Small white areas are just snow.
 async function clear(photo) {
+  if (blank(photo)) return createImageBitmap(new ImageData(SIZE, SIZE))
   const context = await open(photo),
     pixels = colours(context, 0, 0, SIZE),
-    empty = []
-  for (let y = 0; y < SIZE; y += BLOCK)
-    for (let x = 0; x < SIZE; x += BLOCK) {
-      let white = true
-      for (let i = 0; white && i < BLOCK * BLOCK; i++)
-        white = pixels[(y + Math.floor(i / BLOCK)) * SIZE + x + (i % BLOCK)] === 0xffffffff
-      if (white) empty.push([x, y])
+    side = SIZE / BLOCK,
+    empty = new Set()
+  for (let y = 0; y < side; y++)
+    for (let x = 0; x < side; x++) {
+      const block = new Uint32Array(BLOCK * BLOCK)
+      for (let row = 0; row < BLOCK; row++) {
+        const from = (y * BLOCK + row) * SIZE + x * BLOCK
+        block.set(pixels.subarray(from, from + BLOCK), row * BLOCK)
+      }
+      if (isEmpty(block)) empty.add(y * side + x)
     }
-  if (empty.length < VOID) return photo
-  for (const [x, y] of empty) context.clearRect(x, y, BLOCK, BLOCK)
-  return createImageBitmap(context.canvas)
+  let cleared = false
+  while (empty.size) {
+    const area = [empty.values().next().value]
+    empty.delete(area[0])
+    for (const at of area)
+      for (const next of [at - side, at + side, at % side ? at - 1 : -1, (at + 1) % side ? at + 1 : -1])
+        if (empty.delete(next)) area.push(next)
+    if (area.length < VOID) continue
+    cleared = true
+    for (const at of area) context.clearRect((at % side) * BLOCK, Math.floor(at / side) * BLOCK, BLOCK, BLOCK)
+  }
+  return cleared ? createImageBitmap(context.canvas) : photo
 }
 
 addProtocol('france', async ({ url }, { signal }) => {
@@ -89,7 +115,7 @@ const photo = (x, y) => {
     const asked = fetch(`https://${ign(...PHOTOS, PROBE, x, y)}`).then(answer => {
       if (answer.status === 404) return null
       if (!answer.ok) throw new Error(`The French photos answered ${answer.status}`)
-      return answer.arrayBuffer().then(open)
+      return answer.arrayBuffer().then(photo => (blank(photo) ? null : open(photo)))
     })
     asked.catch(() => photos.delete(key))
     photos.set(key, asked)
@@ -103,7 +129,7 @@ async function french(at) {
     [px, py] = [x, y].map(v => v * 2 ** PROBE * SIZE),
     context = await photo(Math.floor(px / SIZE), Math.floor(py / SIZE)),
     corner = v => Math.min(SIZE - BLOCK, Math.floor((v % SIZE) / BLOCK) * BLOCK)
-  return Boolean(context) && colours(context, corner(px), corner(py), BLOCK).some(c => c !== 0xffffffff)
+  return Boolean(context) && !isEmpty(colours(context, corner(px), corner(py), BLOCK))
 }
 export async function countryOf(at) {
   if (await french(at).catch(() => false)) return 'france'
