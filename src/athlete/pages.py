@@ -1,0 +1,121 @@
+from html import escape
+
+LOGIN_ERRORS = {
+    "password": "Wrong email or password.",
+    "locked": "Too many attempts. Wait 15 minutes, or use Google.",
+    "expired": "That sign-in expired. Please try again.",
+    "cancelled": "Google sign-in was cancelled.",
+    "google": "Google sign-in failed. Please try again.",
+    "private": "This Google account does not have access.",
+}
+NOTICES = {
+    "password": "Password saved. You can now sign in with your email.",
+    "strava-connected": "Strava is connected.",
+    "strava-disconnected": "Strava is disconnected.",
+    "strava-cancelled": "Strava connection was cancelled.",
+    "strava-expired": "That Strava request expired. Please try again.",
+    "strava-scope": "Strava needs every box ticked to share your activities. Please try again.",
+    "strava-failed": "Strava did not answer as expected. Please try again.",
+}
+
+
+def _document(title: str, content: str, user: dict | None = None) -> str:
+    menu = (
+        """<nav><a href="/password">Password</a>
+      <form method="post" action="/logout"><button class="link">Sign out</button></form></nav>"""
+        if user
+        else ""
+    )
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#d2eef0">
+  <title>{escape(title)} · Athlete</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header><a class="mark" href="/"><i aria-hidden="true">t</i>Athlete</a>{menu}</header>
+  <main>{content}</main>
+  <svg class="hills" viewBox="0 0 1440 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <path class="far" d="M0 320V210L210 70l130 95L560 20l230 170 170-110 220 130 260-120v230z"/>
+    <path class="snow" d="M560 20l-66 44 34 16 30-14 34 20 32-22zM210 70l-47 31 27 10 22-9 26 13 10-17z"/>
+    <path class="near" d="M0 320v-70c240-70 480-70 720-20s480 50 720-20v110z"/>
+    <path class="road" d="M0 296c240-60 480-60 720-14s480 44 720-22"/>
+  </svg>
+</body>
+</html>"""
+
+
+def _alert(text: str | None) -> str:
+    return f'<p class="alert" role="status">{escape(text)}</p>' if text else ""
+
+
+def message(title: str, text: str) -> str:
+    return _document(title, f'<h1>{escape(title)}</h1><p class="lead">{escape(text)}</p><a class="btn solid" href="/">Back home</a>')
+
+
+def login(error: str | None = None, email: str = "") -> str:
+    return _document(
+        "Sign in",
+        f"""
+    <div class="split">
+      <div><h1>Every ride, run<br>and rest day.</h1>
+        <p class="lead">My training and health, in one place.</p></div>
+      <section class="card">
+        {_alert(LOGIN_ERRORS.get(error or ""))}
+        <a class="btn solid wide" href="/auth/google">Continue with Google</a>
+        <p class="or">or</p>
+        <form method="post" action="/login">
+          <label>Email<input type="email" name="email" value="{escape(email)}" autocomplete="username" required></label>
+          <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+          <button class="btn ghost wide">Sign in</button>
+        </form>
+      </section>
+    </div>""",
+    )
+
+
+def home(user: dict, strava: dict | None, notice: str | None) -> str:
+    if strava:
+        state = '<span class="tag on">Connected</span>'
+        text = f"Linked to {escape(strava['athlete_name'])}. Your activities will show up here soon."
+        action = '<form method="post" action="/strava/disconnect"><button class="btn ghost">Disconnect</button></form>'
+    else:
+        state = '<span class="tag">Not connected</span>'
+        text = "Rides, runs and every other activity. Read-only access."
+        action = '<a class="btn strava" href="/strava/connect">Connect with Strava</a>'
+    return _document(
+        "Home",
+        f"""
+    {_alert(NOTICES.get(notice or ""))}
+    <h1>Hello {escape(user["name"])}.</h1>
+    <p class="lead">Connect your accounts to start tracking your health and fitness.</p>
+    <div class="cards">
+      <section class="card"><div class="head"><h2>Strava</h2>{state}</div><p>{text}</p>{action}</section>
+      <section class="card"><div class="head"><h2>Garmin Connect</h2><span class="tag">Coming later</span></div>
+        <p>Sleep, heart rate, stress and recovery. Waiting for Garmin to approve API access.</p></section>
+    </div>""",
+        user,
+    )
+
+
+def password(user: dict, error: str | None = None) -> str:
+    return _document(
+        "Password",
+        f"""
+    <h1>Password</h1>
+    <p class="lead">Set one to sign in as {escape(user["email"])} without Google.</p>
+    <section class="card narrow">{_alert(error)}
+      <form method="post" action="/password">
+        <input type="hidden" name="username" value="{escape(user["email"])}" autocomplete="username">
+        <label>New password<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+        <label>Same again<input type="password" name="confirm" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+        <button class="btn solid">Save password</button>
+      </form>
+    </section>""",
+        user,
+    )
