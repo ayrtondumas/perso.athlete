@@ -62,7 +62,8 @@ const span = (list, o, zero) => {
   if (!v.length) v.push(0, 1)
   const lo = zero ? 0 : Math.min(...v),
     hi = Math.max(...v),
-    pad = (hi - lo) * 0.12 || 1
+    range = hi - lo,
+    pad = range > 1e-6 ? range * 0.12 : Math.max(1, Math.abs(hi || 1) * 0.08)
   return { lo: zero ? 0 : lo - pad, hi: hi + (zero ? hi * 0.06 : pad) || 1 }
 }
 export const line = (el, list, o = {}) =>

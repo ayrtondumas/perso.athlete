@@ -1862,20 +1862,28 @@ progress {
   background: var(--tile);
   overflow: hidden;
 }
+.tube .stack {
+  display: flex;
+  flex-direction: column-reverse;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 6px;
+}
 .tube span {
   width: 100%;
-  background: var(--s-light);
+  min-height: 2px;
 }
-.orbs {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 3px;
-  min-height: 34px;
+.d .sleep {
+  font-size: 0.72rem;
+  line-height: 1.2;
+  opacity: 0.75;
 }
-.orbs a {
-  border-radius: 50%;
+#range {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+#range button {
+  white-space: nowrap;
 }
 #slopes {
   background: var(--glass);
@@ -1913,6 +1921,12 @@ progress {
 @media (max-width: 480px) {
   .d .word {
     display: none;
+  }
+  #form .head {
+    align-items: flex-start;
+  }
+  #range button {
+    padding: 0.32rem 0.7rem;
   }
 }
 
@@ -2087,6 +2101,29 @@ progress {
 .mix span {
   display: block;
   min-width: 0;
+}
+#sportTabs {
+  flex-wrap: nowrap;
+}
+#sportTabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+#sportTabs .pick-ico {
+  color: inherit;
+}
+#sportTabs svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#sports .head {
+  margin-bottom: 0.8rem;
 }
 @media (max-width: 860px) {
   .meters,

@@ -1,8 +1,10 @@
-import { $, GET, activities, at, avg, chart, data, day, days, ftpOn, hm, int, last, onSeg, tried } from './lib.js'
+import { $, $$, GET, activities, at, avg, chart, data, day, days, ftpOn, hm, int, km, last, onSeg, tried } from './lib.js'
 import * as C from './coach.js'
+import { bars, line as lineChart } from './charts.js'
 import { loadChart, loadSection } from './load.js'
 import { calm, clamp, mix, point, stage } from './canvas.js'
 import { paint } from './theme.js'
+import { POWER, zoneText } from './zones.js'
 
 const tau = Math.PI * 2,
   sum = v => v.reduce((a, b) => a + b, 0),
@@ -130,14 +132,6 @@ const best = (from, to) =>
         .reduce((a, p) => (!a || p.curve[s] > a.w ? { w: p.curve[s], d: p.day } : a), null),
     ]),
   )
-const POWER = [
-  ['Recovery', 0, 0.55],
-  ['Endurance', 0.56, 0.75],
-  ['Tempo', 0.76, 0.9],
-  ['Threshold', 0.91, 1.05],
-  ['VO₂ max', 1.06, 1.2],
-  ['Anaerobic', 1.21, 9],
-]
 const vo2 = {
   run: days.filter(d => d.vo2_run).map(d => ({ d: d.d, v: d.vo2_run })),
   bike: days.filter(d => d.vo2_bike).map(d => ({ d: d.d, v: d.vo2_bike })),
@@ -167,6 +161,44 @@ const mixed = [0, 1, 2].map(k => sum(mixWeeks.map(w => w.z[k]))),
     ['Moderate', 'var(--l-temp)'],
     ['Hard', 'var(--l-hr)'],
   ]
+const ICONS = {
+  ride: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="16.5" r="3.2"/><circle cx="17.5" cy="16.5" r="3.2"/><path d="M6.5 16.5 10 8.5h4.2l3.3 8M10 8.5 8.2 5.8H6M14.2 8.5l1.6-3.2h2.4"/></svg>',
+  run: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="14.2" cy="5.2" r="1.8"/><path d="M8 20.2 10.4 14l2.2 1.6 1.3 4.6M10.4 14 8.2 11.2 12 9.4l3.4 1.2 2.4 3.2M12 9.4 10.6 6.8"/></svg>',
+}
+const moving = a => a.movingDuration || a.duration || 0
+const runs = activities.filter(a => a.sport === 'run'),
+  rides = activities.filter(a => a.sport === 'ride')
+const paceOf = a => (a.distance > 0 && moving(a) ? moving(a) / (a.distance / 1000) : null)
+const mmss = s => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`
+const paceText = s => `${mmss(s)} /km`
+const recent = (list, n) => list.filter(a => C.ago(a.day) < n)
+const runRecent = recent(runs, 28),
+  rideRecent = recent(rides, 28)
+const runKm = runRecent.reduce((s, a) => s + (a.distance || 0), 0),
+  rideKm = rideRecent.reduce((s, a) => s + (a.distance || 0), 0)
+const runPace = avg(runRecent.map(paceOf).filter(v => v != null)),
+  longestRun = runs.reduce((best, a) => ((a.distance || 0) > (best?.distance || 0) ? a : best), null)
+const weekKm = (list, n = 12) =>
+  Array.from({ length: n }, (_, i) => {
+    const from = C.plus(C.mon, -7 * (n - 1 - i)),
+      to = C.plus(from, 6)
+    return {
+      d: from,
+      v: list.filter(a => a.day >= from && a.day <= to).reduce((s, a) => s + (a.distance || 0), 0) / 1000,
+    }
+  })
+const paceDays = Object.values(
+  runs
+    .filter(a => paceOf(a) && C.ago(a.day) < 180)
+    .reduce((by, a) => {
+      const row = (by[a.day] ||= { d: a.day, v: 0, n: 0 })
+      row.v += paceOf(a)
+      row.n += 1
+      return by
+    }, {}),
+)
+  .map(r => ({ d: r.d, v: r.v / r.n }))
+  .sort((a, b) => a.d.localeCompare(b.d))
 
 const x = (d, a, b, L, w) => L + ((at(d) - at(a)) / (at(b) - at(a))) * (w - L - 10)
 const months = (a, b, L, w, h) => {
@@ -196,7 +228,7 @@ const zoneBar = ftp =>
   `<div class="zones" role="img" aria-label="Power zones from recovery to anaerobic">${POWER.map(([l, a, b], i) => {
     const lo = i === 0 ? 0 : ftp * POWER[i - 1][2],
       hi = b > 2 ? ftp * 1.4 : ftp * b
-    return `<div class="zone"><span>${l}</span><i style="width:${Math.max(12, ((hi - lo) / (ftp * 1.4)) * 100)}%;background:var(--z${Math.min(5, i + 1)})"></i><b>${i === 0 ? `≤ ${int(ftp * b)}` : b > 2 ? `${int(lo) + 1}+` : `${int(lo) + 1}–${int(ftp * b)}`} W</b></div>`
+    return `<div class="zone"><span>${l}</span><i style="width:${Math.max(12, ((hi - lo) / (ftp * 1.4)) * 100)}%;background:var(--z${Math.min(5, i + 1)})"></i><b>${zoneText(ftp, i, int)}</b></div>`
   }).join('')}</div>`
 
 export function progress(root) {
@@ -207,7 +239,7 @@ export function progress(root) {
 <a href="#ftp" class="tile"><small>FTP</small><span class="num">${ftp ? `${int(ftp.w)}<small>W</small>` : '–'}</span><span class="muted">${wkg ? `${wkg.toFixed(1)} W/kg` : ftp ? 'Estimated' : 'Needs power data'}</span></a>
 <a href="#vo2" class="tile"><small>VO₂ max</small><span class="num">${newest ? newest.v.toFixed(1) : '–'}</span><span class="muted">${newest ? (newest.v < top.v - 0.5 ? `Best ${top.v.toFixed(1)}` : 'Best this year') : 'No Garmin value'}</span></a></div>
 ${loadSection()}
-<section id="form"><div class="head"><h2>Fitness, fatigue and form</h2><div class="seg" id="range" role="group" aria-label="Period"><button data-v="42" aria-pressed="false">6 weeks</button><button data-v="91" aria-pressed="false">3 months</button><button data-v="182" aria-pressed="true">6 months</button><button data-v="365" aria-pressed="false">1 year</button></div></div>
+<section id="form"><div class="head"><h2>Fitness, fatigue and form</h2><div class="seg" id="range" role="group" aria-label="Period"><button data-v="7" aria-pressed="false">1w</button><button data-v="28" aria-pressed="true">4w</button><button data-v="91" aria-pressed="false">3 months</button></div></div>
 <div class="meters"><div><small>Fitness</small><b class="num">${int(today.fit)}</b></div><div><small>Fatigue</small><b class="num">${int(today.tired)}</b></div><div><small>Form</small><b class="num">${sign(next)}%</b></div>${C.yearAgo ? `<div><small>Year ago</small><b class="num">${int(C.yearAgo.v)}</b></div>` : ''}</div>
 <div class="keys" id="keys" aria-live="off"></div><canvas id="aurora" role="img" aria-label="Fitness and fatigue, with the next 8 weeks if you follow the plan"></canvas>
 <p class="keys"><b>Form</b></p><canvas id="strip" role="img" aria-label="Form over the same period"></canvas></section>
@@ -222,24 +254,52 @@ ${loadSection()}
     .slice(0, 5)
     .map(([a, b]) => `<li><b>${a}</b>${b ? `<span class="muted">${b}</span>` : ''}</li>`)
     .join('')}</ul></section></div>
-<section id="ftp"${ftp ? '' : ' hidden'}><div class="two flush"><div><h2>FTP</h2><div class="meters tight"><div><small>Now</small><b class="num">${ftp ? int(ftp.w) : '–'}<small>W</small></b></div>${ftp ? `<div><small>From</small><b>${ftp.best} W · ${span(ftp.s)}</b></div>` : ''}${data.ftp ? `<div><small>Strava</small><b class="num">${data.ftp}<small>W</small></b></div>` : ''}</div><div id="ftpChart"></div></div>
-<div><h2>Power zones</h2>${ftp ? zoneBar(ftp.w) : ''}</div></div></section>
-<section${tried.length ? '' : ' hidden'}><div class="head"><h2>Best power</h2><div class="seg" id="versus" role="group" aria-label="Compare with"><button data-v="p" aria-pressed="true">90 days before</button><button data-v="y" aria-pressed="false">Best of the year</button></div></div><div class="legend"><span><i style="background:var(--l-power)"></i>Last 90 days</span><span><i style="background:var(--l-altitude)"></i><span id="vsName"></span></span></div><div id="curve"></div></section>
-<div class="two"><section id="vo2"${newest ? '' : ' hidden'}><h2>VO₂ max</h2><div class="meters tight">${vNow.map(([l, v]) => `<div><small>${l}</small><b class="num">${v.v.toFixed(1)}</b></div>`).join('')}</div><div class="legend"><span><i style="background:var(--run)"></i>Running</span><span><i style="background:var(--ride)"></i>Cycling</span></div><div id="vo2Chart"></div></section>
-<section><h2>Easy and hard training</h2><div class="mix" role="img" aria-label="${MIX.map(([l], i) => `${int((mixed[i] / mixAll) * 100)}% ${l.toLowerCase()}`).join(', ')}">${MIX.map(([l, c], i) => `<span style="width:${(mixed[i] / mixAll) * 100}%;background:${c}" title="${l}"></span>`).join('')}</div><div class="legend">${MIX.map(([l, c], i) => `<span><i style="background:${c}"></i>${l} ${int((mixed[i] / mixAll) * 100)}%</span>`).join('')}</div><div id="mixChart"></div></section></div>
+<section><h2>Easy and hard training</h2><div class="mix" role="img" aria-label="${MIX.map(([l], i) => `${int((mixed[i] / mixAll) * 100)}% ${l.toLowerCase()}`).join(', ')}">${MIX.map(([l, c], i) => `<span style="width:${(mixed[i] / mixAll) * 100}%;background:${c}" title="${l}"></span>`).join('')}</div><div class="legend">${MIX.map(([l, c], i) => `<span><i style="background:${c}"></i>${l} ${int((mixed[i] / mixAll) * 100)}%</span>`).join('')}</div><div id="mixChart"></div></section>
 <section><h2>Last 4 weeks compared</h2><table><thead><tr><th></th><th>Now</th><th>4 weeks before</th><th class="hide">A year ago</th><th>Trend</th></tr></thead><tbody>${C.table
     .map(([l, a, b, y, f, s, e]) => {
       const [t, k] = C.trend(a, b, s, e),
         q = v => (v == null ? '–' : f(v))
       return `<tr><td>${l}</td><td><b>${q(a)}</b></td><td>${q(b)}</td><td class="hide">${q(y)}</td><td><span class="tag ${k}">${t}</span></td></tr>`
     })
-    .join('')}</tbody></table></section>`
+    .join('')}</tbody></table></section>
+<section id="sports"><div class="head"><h2>Sport progress</h2><div class="seg" id="sportTabs" role="tablist" aria-label="Sport"><button type="button" role="tab" data-v="ride" aria-pressed="true" aria-selected="true"><span class="pick-ico">${ICONS.ride}</span>Cycling</button><button type="button" role="tab" data-v="run" aria-pressed="false" aria-selected="false"><span class="pick-ico">${ICONS.run}</span>Running</button></div></div>
+<div id="sport-ride" role="tabpanel">
+<section id="ftp"${ftp ? '' : ' hidden'}><div class="two flush"><div><h2>FTP</h2><div class="meters tight"><div><small>Now</small><b class="num">${ftp ? int(ftp.w) : '–'}<small>W</small></b></div>${ftp ? `<div><small>From</small><b>${ftp.best} W · ${span(ftp.s)}</b></div>` : ''}${data.ftp ? `<div><small>Strava</small><b class="num">${data.ftp}<small>W</small></b></div>` : ''}</div><div id="ftpChart"></div></div>
+<div><h2>Power zones</h2>${ftp ? zoneBar(ftp.w) : ''}</div></div></section>
+<section${tried.length ? '' : ' hidden'}><div class="head"><h2>Best power</h2><div class="seg" id="versus" role="group" aria-label="Compare with"><button data-v="p" aria-pressed="true">90 days before</button><button data-v="y" aria-pressed="false">Best of the year</button></div></div><div class="legend"><span><i style="background:var(--l-power)"></i>Last 90 days</span><span><i style="background:var(--l-altitude)"></i><span id="vsName"></span></span></div><div id="curve"></div></section>
+<div class="meters"><div><small>Rides, 4 weeks</small><b class="num">${rideRecent.length}</b></div><div><small>Distance</small><b class="num">${rideKm ? km(rideKm) : '–'}</b></div><div><small>VO₂ cycling</small><b class="num">${vo2.bike.at(-1) ? vo2.bike.at(-1).v.toFixed(1) : '–'}</b></div><div><small>FTP</small><b class="num">${ftp ? `${int(ftp.w)} W` : '–'}</b></div></div>
+<section id="vo2Ride"${vo2.bike.length ? '' : ' hidden'}><h2>Cycling VO₂ max</h2><div id="vo2RideChart"></div></section>
+<section${rides.length ? '' : ' hidden'}><h2>Weekly ride distance</h2><div id="rideKm"></div></section>
+${!ftp && !tried.length && !rides.length ? '<p class="muted">No rides recorded yet.</p>' : ''}
+</div>
+<div id="sport-run" role="tabpanel" hidden>
+<div class="meters"><div><small>Runs, 4 weeks</small><b class="num">${runRecent.length}</b></div><div><small>Distance</small><b class="num">${runKm ? km(runKm) : '–'}</b></div><div><small>Average pace</small><b class="num">${runPace ? paceText(runPace) : '–'}</b></div><div><small>VO₂ running</small><b class="num">${vo2.run.at(-1) ? vo2.run.at(-1).v.toFixed(1) : '–'}</b></div></div>
+${longestRun?.distance ? `<p class="muted">Longest run: ${km(longestRun.distance)} on ${day(longestRun.day)}.</p>` : ''}
+<section${runs.length ? '' : ' hidden'}><h2>Weekly run distance</h2><div id="runKm"></div></section>
+<section${paceDays.length ? '' : ' hidden'}><h2>Running pace</h2><div id="paceChart"></div></section>
+<section id="vo2"${vo2.run.length ? '' : ' hidden'}><h2>Running VO₂ max</h2><div id="vo2RunChart"></div></section>
+${!runs.length ? '<p class="muted">No runs recorded yet.</p>' : ''}
+</div></section>`
+  const sportCharts = { ride: [], run: [] }
+  const showSport = sport => {
+    $('#sport-ride').hidden = sport !== 'ride'
+    $('#sport-run').hidden = sport !== 'run'
+    $$('#sportTabs button').forEach(b => {
+      const on = b.dataset.v === sport
+      b.setAttribute('aria-pressed', on)
+      b.setAttribute('aria-selected', on)
+    })
+    sportCharts[sport].forEach(c => c?.render?.())
+  }
   root.addEventListener('click', e => {
     const a = e.target.closest('.tile')
     if (a) {
       e.preventDefault()
-      const to = $(a.getAttribute('href'))
-      if (!to.hidden) to.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' })
+      const href = a.getAttribute('href')
+      if (href === '#ftp') showSport('ride')
+      if (href === '#vo2') showSport(vo2.run.at(-1) && (!vo2.bike.at(-1) || vo2.run.at(-1).d >= vo2.bike.at(-1).d) ? 'run' : 'ride')
+      const to = $(href)
+      if (to && !to.hidden) to.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' })
     }
   })
 
@@ -253,7 +313,7 @@ ${loadSection()}
     all = [...past, ...C.plan.slice(1).map(p => ({ d: p.d, plan: p.v }))]
     n = past.length - 1
   }
-  setRange(182)
+  setRange(28)
   onSeg($('#range'), v => setRange(+v))
   const L = 40,
     X = (i, w) => L + (i / (all.length - 1)) * (w - L - 12),
@@ -395,7 +455,7 @@ ${loadSection()}
   })
 
   if (ftp)
-    chart($('#ftpChart'), 200, (w, h) => {
+    sportCharts.ride.push(chart($('#ftpChart'), 200, (w, h) => {
       const L = 40,
         p = trendFtp.filter(r => r.v),
         a = p[0].d === C.today ? C.plus(C.today, -7) : p[0].d,
@@ -421,7 +481,7 @@ ${loadSection()}
           tip: `${day(r.d)}\n${int(r.v)} W\n${r.f.best} W for ${span(r.f.s)}, ${day(r.f.d)}`,
         })),
       }
-    }).render()
+    }))
 
   const now = best(90, 0),
     refs = { p: [best(180, 90), 'The 90 days before'], y: [best(366, 0), 'Best of the last 12 months'] }
@@ -474,39 +534,52 @@ ${loadSection()}
     power?.render?.()
   })
 
-  if (newest)
-    chart($('#vo2Chart'), 200, (w, h) => {
+  if (power) sportCharts.ride.push(power)
+  const vo2Chart = (el, rows, color, label) =>
+    rows.length &&
+    chart(el, 200, (w, h) => {
       const L = 34,
-        every = [...vo2.run, ...vo2.bike],
-        a = every.reduce((m, r) => (r.d < m ? r.d : m), C.plus(C.today, -7)),
+        a = rows.reduce((m, r) => (r.d < m ? r.d : m), C.plus(C.today, -7)),
         b = C.today,
-        lo = Math.floor(Math.min(...every.map(r => r.v)) - 1),
-        hi = Math.ceil(Math.max(...every.map(r => r.v)) + 1),
+        lo = Math.floor(Math.min(...rows.map(r => r.v)) - 1),
+        hi = Math.ceil(Math.max(...rows.map(r => r.v)) + 1),
         y = v => 8 + ((hi - v) / (hi - lo)) * (h - 34),
-        put = (l, c) => {
-          const q = l.map(r => [x(r.d, a, b, L, w), y(r.v)])
-          return q.length
-            ? `<path d="${path(q)}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>` +
-                q.map(p => dot(...p, c, 3.5)).join('')
-            : ''
-        }
-      const at = {}
-      for (const [k, l] of [
-        ['Running', vo2.run],
-        ['Cycling', vo2.bike],
-      ])
-        for (const r of l) (at[r.d] ||= []).push(`${k}: ${r.v.toFixed(1)}`)
+        q = rows.map(r => [x(r.d, a, b, L, w), y(r.v)])
       return {
         foot: 22,
-        label: 'VO₂ max over the last year',
+        label,
         svg:
           grid(lo, hi, hi - lo > 8 ? 4 : 2, y, L, w) +
           months(a, b, L, w, h) +
-          put(vo2.bike, 'var(--ride)') +
-          put(vo2.run, 'var(--run)'),
-        points: Object.entries(at).map(([d, l]) => ({ d, x: x(d, a, b, L, w), tip: `${day(d)}\n${l.join('\n')}` })),
+          `<path d="${path(q)}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>` +
+          q.map(p => dot(...p, color, 3.5)).join(''),
+        points: rows.map((r, i) => ({ d: r.d, x: q[i][0], tip: `${day(r.d)}\n${r.v.toFixed(1)}` })),
       }
-    }).render()
+    })
+  const rideVo2 = vo2Chart($('#vo2RideChart'), vo2.bike, 'var(--ride)', 'Cycling VO₂ max over the last year')
+  const runVo2 = vo2Chart($('#vo2RunChart'), vo2.run, 'var(--run)', 'Running VO₂ max over the last year')
+  if (rideVo2) sportCharts.ride.push(rideVo2)
+  if (runVo2) sportCharts.run.push(runVo2)
+  if (rides.length)
+    sportCharts.ride.push(
+      bars($('#rideKm'), weekKm(rides), { h: 180, color: 'var(--ride)', fmt: v => `${v.toFixed(1)} km`, tick: v => `${v}`, label: 'Ride distance per week' }),
+    )
+  if (runs.length)
+    sportCharts.run.push(
+      bars($('#runKm'), weekKm(runs), { h: 180, color: 'var(--run)', fmt: v => `${v.toFixed(1)} km`, tick: v => `${v}`, label: 'Run distance per week' }),
+    )
+  if (paceDays.length)
+    sportCharts.run.push(
+      lineChart($('#paceChart'), paceDays, {
+        h: 180,
+        color: 'var(--run)',
+        fmt: paceText,
+        tick: v => mmss(v),
+        label: 'Running pace',
+      }),
+    )
+  onSeg($('#sportTabs'), showSport)
+  showSport('ride')
 
   loadChart()
   chart($('#mixChart'), 200, (w, h) => {
