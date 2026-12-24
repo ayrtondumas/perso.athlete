@@ -34,3 +34,16 @@ def test_form_range_selector_uses_short_week_options():
     assert "setRange(182)" not in source
     assert "#range" in css
     assert "flex-wrap: nowrap" in css
+
+
+def test_progress_has_cycling_and_running_subtabs():
+    source = (ROOT / "web" / "progress.js").read_text()
+
+    assert 'id="sportTabs"' in source
+    assert ">Cycling<" in source
+    assert ">Running<" in source
+    assert 'id="sport-ride"' in source
+    assert 'id="sport-run"' in source
+    assert "Power zones" in source
+    assert "Running pace" in source
+    assert "showSport" in source

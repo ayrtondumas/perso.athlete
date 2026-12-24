@@ -2102,6 +2102,29 @@ progress {
   display: block;
   min-width: 0;
 }
+#sportTabs {
+  flex-wrap: nowrap;
+}
+#sportTabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+#sportTabs .pick-ico {
+  color: inherit;
+}
+#sportTabs svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#sports .head {
+  margin-bottom: 0.8rem;
+}
 @media (max-width: 860px) {
   .meters,
   .meters.tight {
