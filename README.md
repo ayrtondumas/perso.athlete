@@ -14,7 +14,7 @@ Health and fitness tracker on `athlete.tonton.company`. It combines Garmin and S
 - `merge.py` counts a session recorded on both services once. Garmin's numbers win, and Strava adds the name, route and recording.
 - Everything is stored per person in the private bucket `athlete-data-<account id>`. Details of an activity are fetched when it is opened and expire after 7 days. Disconnecting an account deletes what it shared.
 - Strava allows 100 reads per 15 minutes for the whole application, so the power history stops early and resumes at a later refresh.
-- Activity maps are drawn as contour lines from AWS terrain data, with roads, places and peak names from OpenFreeMap. The Map tab adds images from swisstopo, IGN and EOX. They see the area viewed, never the route.
+- Activity maps have two looks: Relief, drawn as contour lines from AWS terrain data, and Nature, with images from swisstopo, IGN and EOX. Roads, places and peak names come from OpenFreeMap. The Map tab uses the same images. They see the area viewed, never the route.
 - The Map tab also uses OpenFreeMap for the paths, Valhalla (run by FOSSGIS) to follow them, swisstopo in Switzerland and IGN in France for the topographic map and slopes over 30°, swisstopo for ski tours, and Photon to find places. Valhalla and swisstopo receive the points of the route being planned, and Photon the text searched for. Saved routes stay in the private bucket.
 
 ## Setup
