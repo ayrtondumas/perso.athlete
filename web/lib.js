@@ -127,7 +127,7 @@ export function usual(get) {
   )
 }
 export const legend = items =>
-  `<div class="legend">${items
+  `<div class="legend${items.some(([, , k]) => k) ? ' icons' : ''}">${items
     .map(([l, c, k]) =>
       k
         ? `<span class="sport" role="img" aria-label="${esc(l)}" title="${esc(l)}" style="--c:${c}">${ICONS[k]}</span>`

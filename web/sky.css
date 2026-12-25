@@ -177,22 +177,25 @@ small {
   border-radius: 3px;
   margin-right: 0.4rem;
 }
+.legend.icons {
+  justify-content: center;
+}
 .legend .sport {
   display: inline-grid;
   place-items: center;
-  width: 1.9rem;
-  height: 1.9rem;
+  width: 2.2rem;
+  height: 2.2rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--c) 18%, transparent);
   color: var(--c);
   flex: none;
 }
 .legend .sport svg {
-  width: 1.08rem;
-  height: 1.08rem;
+  width: 1.2rem;
+  height: 1.2rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -1968,7 +1971,7 @@ progress {
   height: 1.2rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -2139,11 +2142,11 @@ progress {
   color: inherit;
 }
 #sportTabs svg {
-  width: 1.05rem;
-  height: 1.05rem;
+  width: 1.15rem;
+  height: 1.15rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
