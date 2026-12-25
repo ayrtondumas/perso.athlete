@@ -106,11 +106,16 @@ def _garmin_card(garmin: dict | None) -> str:
 def _strava_card(strava: dict | None) -> str:
     if strava:
         state = '<span class="tag on">Connected</span>'
-        text = f"Linked to {escape(strava['athlete_name'])}. Read-only access."
-        action = '<form method="post" action="/strava/disconnect"><button class="btn ghost">Disconnect</button></form>'
+        text = f"Linked to {escape(strava['athlete_name'])}. " + (
+            "Athlete can read your activities and rename them."
+            if strava.get("can_edit")
+            else "Read-only access. To rename activities here, allow it on Strava."
+        )
+        allow = "" if strava.get("can_edit") else '<a class="btn strava" href="/strava/connect">Allow renaming</a>'
+        action = f'{allow}<form method="post" action="/strava/disconnect"><button class="btn ghost">Disconnect</button></form>'
     else:
         state = '<span class="tag">Not connected</span>'
-        text = "Rides, runs and every other activity. Read-only access."
+        text = "Rides, runs and every other activity. Athlete only changes a name when you edit it."
         action = '<a class="btn strava" href="/strava/connect">Connect with Strava</a>'
     return f'<section class="card"><div class="head"><h2>Strava</h2>{state}</div><p>{text}</p>{action}</section>'
 
@@ -157,15 +162,15 @@ def _screen(title: str, script: str, content: str) -> str:
 </html>"""
 
 
-def app() -> str:
+def app(can_rename: bool = False) -> str:
     return _screen(
         "Athlete",
         "sky.js",
-        """<nav></nav>
+        f"""<nav></nav>
     <div class="actions"><button id="refresh" class="icon" type="button" title="Get the latest from Garmin and Strava" aria-label="Refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-2.4-5.9"/><path d="M20.5 4.5v5h-5"/></svg></button>
       <button id="theme" class="icon" type="button"></button><a href="/account">Account</a></div></header>
   <div id="notice" role="status" hidden></div>
-  <main class="full" id="app"><noscript><p class="wait">Athlete needs JavaScript to draw your data.</p></noscript></main>""",
+  <main class="full" id="app"{" data-rename" if can_rename else ""}><noscript><p class="wait">Athlete needs JavaScript to draw your data.</p></noscript></main>""",
     )
 
 

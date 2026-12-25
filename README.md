@@ -4,7 +4,7 @@ Health and fitness tracker on `athlete.tonton.company`. It combines Garmin and S
 
 - Anyone can sign in with Google. Each account only sees its own data.
 - To also use an email and password, sign in with Google once, then set one from the `Password` page.
-- Strava is connected with OAuth2 and read-only scopes. Tokens stay in DynamoDB and never reach the browser.
+- Strava is connected with OAuth2. The `activity:write` scope is optional and only used by `POST /api/rename`, when someone edits an activity's name. Tokens stay in DynamoDB and never reach the browser.
 - Garmin Connect uses each person's own Personal API key, pasted on the account page. Garmin checks it, then it is saved under `/athlete/users/<user id>/garmin` in SSM and never reaches the browser again.
 
 ## How the data flows

@@ -86,6 +86,18 @@ class FakeFetch:
         return answer, self.headers
 
 
+class FakePut:
+    def __init__(self):
+        self.calls = []
+        self.answer = {}
+
+    def __call__(self, url, token, fields):
+        self.calls.append((url, token, fields))
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+
 class FakePost:
     def __init__(self):
         self.calls = []
@@ -191,6 +203,11 @@ def fetch():
 
 
 @pytest.fixture
+def put():
+    return FakePut()
+
+
+@pytest.fixture
 def garmin(vault, clock, post):
     return Garmin(vault, clock, post)
 
@@ -201,8 +218,8 @@ def strava(parameters, clock, post):
 
 
 @pytest.fixture
-def sync(store, blobs, garmin, strava, fetch, clock):
-    return Sync(store, blobs, garmin, GarminData(fetch), strava, StravaData(fetch), clock)
+def sync(store, blobs, garmin, strava, fetch, put, clock):
+    return Sync(store, blobs, garmin, GarminData(fetch), strava, StravaData(fetch, put), clock)
 
 
 @pytest.fixture

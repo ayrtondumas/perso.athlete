@@ -1,7 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from itertools import accumulate
 
-from athlete.fetch import get_json
+from athlete.fetch import get_json, put_form
 from athlete.oauth import OAuthError
 
 SPANS = (5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600)
@@ -88,8 +88,12 @@ def nearly_used_up(headers: dict) -> bool:
 class StravaData:
     BASE = "https://www.strava.com/api/v3"
 
-    def __init__(self, fetch=get_json):
+    def __init__(self, fetch=get_json, put=put_form):
         self._fetch = fetch
+        self._put = put
+
+    def rename(self, token: str, sid: int, name: str) -> str:
+        return self._put(f"{self.BASE}/activities/{sid}", token, {"name": name}).get("name") or name
 
     def athlete(self, token: str) -> dict:
         answer, _ = self._fetch(f"{self.BASE}/athlete", token)

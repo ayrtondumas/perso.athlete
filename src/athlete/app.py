@@ -6,6 +6,7 @@ from athlete import pages
 from athlete.oauth import OAuthError
 from athlete.plans import InvalidPlan
 from athlete.security import hash_password, new_token, verify_password
+from athlete.sync import Busy
 from athlete.web import Request, asset, compressed, cookie, page, payload, redirect
 
 SESSION = "__Host-athlete_session"
@@ -16,6 +17,7 @@ LOGIN_WINDOW_SECONDS = 900
 LOGIN_ATTEMPTS = 10
 PASSWORD_LENGTH = range(12, 129)
 EMAIL_LENGTH = 254
+NAME_LENGTH = 255
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +45,7 @@ class App:
             ("GET", "/account"): self._account,
             ("GET", "/api/data"): self._data,
             ("POST", "/api/sync"): self._synchronise,
+            ("POST", "/api/rename"): self._rename,
             ("GET", "/api/plans"): self._list_plans,
             ("POST", "/api/plans"): self._save_plan,
             ("POST", "/api/plans/delete"): self._delete_plan,
@@ -147,7 +150,8 @@ class App:
 
     def _home(self, request, user) -> dict:
         if self._sync.ready(user["user_id"]):
-            return page(pages.app())
+            strava, _ = self._connections(user)
+            return page(pages.app(bool(strava and strava.get("can_edit"))))
         return page(pages.loading()) if any(self._connections(user)) else redirect("/account")
 
     def _account(self, request, user) -> dict:
@@ -183,15 +187,35 @@ class App:
         return payload({"plans": self._plans.delete(user["user_id"], request.form.get("id", ""))})
 
     def _activity(self, request, user) -> dict:
-        number = request.path.removeprefix("/api/activity/")
-        if not (number.isascii() and number.isdigit() and len(number) < 20):
+        sid = _number(request.path.removeprefix("/api/activity/"))
+        if sid is None:
             return payload({"error": "unknown"}, 404)
         try:
-            body = self._sync.activity(user["user_id"], int(number))
+            body = self._sync.activity(user["user_id"], sid)
         except OAuthError as error:
             logger.warning("Activity detail failed", exc_info=True)
             return payload({"error": "later" if error.status == 429 else "unavailable"}, 503)
         return compressed(body) if body else payload({"error": "unknown"}, 404)
+
+    def _rename(self, request, user) -> dict:
+        sid, name = _number(request.form.get("id", "")), " ".join(request.form.get("name", "").split())
+        if not name or len(name) > NAME_LENGTH:
+            return payload({"error": "name"}, 400)
+        if sid is None:
+            return payload({"error": "unknown"}, 404)
+        strava, _ = self._connections(user)
+        if not (strava and strava.get("can_edit")):
+            return payload({"error": "permission"}, 403)
+        try:
+            saved = self._sync.rename(user["user_id"], sid, name)
+        except Busy:
+            return payload({"error": "busy"}, 409)
+        except OAuthError as error:
+            logger.warning("Renaming failed", exc_info=True)
+            if error.status in (401, 403):
+                return payload({"error": "permission"}, 403)
+            return payload({"error": "later" if error.status == 429 else "unavailable"}, 503)
+        return payload({"name": saved}) if saved else payload({"error": "unknown"}, 404)
 
     def _password_page(self, request, user) -> dict:
         return page(pages.password(user))
@@ -219,15 +243,19 @@ class App:
             return redirect("/account?notice=strava-expired", clear)
         if "code" not in request.query:
             return redirect("/account?notice=strava-cancelled", clear)
-        if not self._strava.SCOPES <= set(request.query.get("scope", "").replace(",", " ").split()):
+        granted = set(request.query.get("scope", "").replace(",", " ").split())
+        if not self._strava.SCOPES <= granted:
             return redirect("/account?notice=strava-scope", clear)
         try:
             connection = self._strava.connect(request.query["code"])
         except OAuthError:
             logger.exception("Strava connection failed")
             return redirect("/account?notice=strava-failed", clear)
-        self._store.put({"pk": f"USER#{user['user_id']}", "sk": "STRAVA", **connection})
-        self._sync.forget(user["user_id"], "strava")
+        previous, _ = self._connections(user)
+        can_edit = self._strava.EDIT in granted
+        self._store.put({"pk": f"USER#{user['user_id']}", "sk": "STRAVA", **connection, "can_edit": can_edit})
+        if not previous or previous.get("athlete_id") != connection["athlete_id"]:
+            self._sync.forget(user["user_id"], "strava")
         return redirect("/account?notice=strava-connected", clear)
 
     def _strava_disconnect(self, request, user) -> dict:
@@ -263,3 +291,7 @@ class App:
         self._store.delete(f"USER#{user['user_id']}", "GARMIN")
         self._sync.forget(user["user_id"], "garmin")
         return redirect("/account?notice=garmin-disconnected")
+
+
+def _number(text: str) -> int | None:
+    return int(text) if text.isascii() and text.isdigit() and len(text) < 20 else None
