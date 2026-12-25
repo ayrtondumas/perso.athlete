@@ -31,6 +31,10 @@ ACTIVITIES = {"garmin": ["garmin:activities:recent"], "strava": ["strava:recent"
 logger = logging.getLogger(__name__)
 
 
+class Busy(Exception):
+    pass
+
+
 class Sync:
     """Loads a person's data in short steps, because one request may not last longer than 30 seconds."""
 
@@ -120,6 +124,30 @@ class Sync:
         return self._blobs.raw(user_id, name) or self._blobs.put(
             user_id, name, self._strava_data.detail(self._strava_token(user_id), sid)
         )
+
+    def rename(self, user_id: str, sid: int, name: str) -> str | None:
+        if not self._store.claim(_pk(user_id), "SYNC-LOCK", int(self._clock()), LEASE_SECONDS):
+            raise Busy
+        try:
+            saved = self._blobs.get(user_id, "strava-activities", {})
+            if not any(item["id"] == sid for item in saved.get("activities", [])):
+                return None
+            name = self._strava_data.rename(self._strava_token(user_id), sid, name)
+            for item in saved["activities"]:
+                if item["id"] == sid:
+                    item["name"] = name
+            self._blobs.put(user_id, "strava-activities", saved)
+            data = self._blobs.get(user_id, "data")
+            if data:
+                for item in data["activities"]:
+                    if item.get("sid") == sid:
+                        item["strava"] = name
+                        if item.get("source") == "strava":
+                            item["activityName"] = name
+                self._blobs.put(user_id, "data", data)
+            return name
+        finally:
+            self._store.delete(_pk(user_id), "SYNC-LOCK")
 
     def forget(self, user_id: str, provider: str) -> None:
         self._blobs.clear(user_id, "data")

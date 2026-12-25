@@ -85,6 +85,7 @@ class Strava:
     TOKEN = "https://www.strava.com/oauth/token"
     DEAUTHORIZE = "https://www.strava.com/oauth/deauthorize"
     SCOPES = {"read", "activity:read_all", "profile:read_all"}
+    EDIT = "activity:write"
 
     def __init__(self, parameters, redirect_uri: str, clock, post=post_form):
         self._parameters = parameters
@@ -99,7 +100,7 @@ class Strava:
                 "redirect_uri": self._redirect_uri,
                 "response_type": "code",
                 "approval_prompt": "auto",
-                "scope": ",".join(sorted(self.SCOPES)),
+                "scope": ",".join(sorted({*self.SCOPES, self.EDIT})),
                 "state": state,
             }
         )

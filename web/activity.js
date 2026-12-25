@@ -1,5 +1,5 @@
 import { $, $$, SPORTS, activities, avg, data, day, esc, hm, int, km, onSeg, route, title } from './lib.js'
-import { ICONS } from './icons.js'
+import { ICONS, PENCIL } from './icons.js'
 import { calm, clamp, decode } from './canvas.js'
 import { FONTS, FRANCE, PATHS, SWITZERLAND, coarse } from './ground.js'
 import { PLACES, base, landscape, onTheme, repaint, sketch, sky, theme } from './contour.js'
@@ -833,6 +833,74 @@ export function close() {
   live = null
   document.body.classList.remove('mapfull', 'bare')
 }
+const REFUSED = {
+  permission:
+    'Strava needs your permission to change names. <a href="/strava/connect">Allow it on Strava</a>, with every box ticked.',
+  later: 'Strava is limiting requests. Try again in about 15 minutes.',
+  busy: 'Your data is being refreshed. Try again in a moment.',
+  name: 'Write a name first.',
+  unavailable: 'Strava didn’t save it. The old name is kept, so try again.',
+}
+async function send(a, name) {
+  for (let tries = 0; ; tries++) {
+    const answer = await fetch('/api/rename', { method: 'POST', body: new URLSearchParams({ id: a.sid, name }) })
+    if (answer.status === 401) location.assign('/login')
+    const said = await answer.json()
+    if (answer.ok) return said.name
+    if (said.error !== 'busy' || tries > 5) throw said.error
+    await new Promise(done => setTimeout(done, 1500))
+  }
+}
+function renaming(box, a) {
+  const say = (text, bad) => {
+      const p = $('.said', box)
+      p.innerHTML = text
+      p.hidden = !text
+      p.classList.toggle('bad', Boolean(bad))
+    },
+    head = $('.name', box)
+  const rest = focus => {
+    head.innerHTML = `<h1 tabindex="-1">${title(a)}</h1><button class="icon rename" type="button" title="Rename" aria-label="Rename this activity">${PENCIL}</button>`
+    $('button', head).onclick = () => ('rename' in $('#app').dataset ? edit() : say(REFUSED.permission))
+    if (focus) $('button', head).focus()
+  }
+  const edit = () => {
+    say('')
+    head.innerHTML = `<form><input name="name" maxlength="255" required aria-label="Activity name" autocomplete="off"><button class="btn go">Save</button><button class="btn" type="button">Cancel</button></form>`
+    const form = $('form', head),
+      input = $('input', head),
+      [save, cancel] = $$('button', head)
+    input.value = a.strava || a.activityName || ''
+    input.focus()
+    input.select()
+    cancel.onclick = () => {
+      say('')
+      rest(true)
+    }
+    form.onkeydown = e => {
+      if (e.key === 'Escape' && !save.disabled) cancel.onclick()
+    }
+    form.onsubmit = async e => {
+      e.preventDefault()
+      const name = input.value.trim()
+      if (name === (a.strava || a.activityName)) return cancel.onclick()
+      for (const x of [input, save, cancel]) x.disabled = true
+      say('Saving to Strava')
+      try {
+        a.strava = await send(a, name)
+        if (a.source) a.activityName = a.strava
+        say('Saved on Strava.')
+        if (head.isConnected) rest(true)
+      } catch (error) {
+        for (const x of [input, save, cancel]) x.disabled = false
+        say(REFUSED[error] || REFUSED.unavailable, true)
+        input.focus()
+      }
+    }
+  }
+  rest()
+}
+
 export async function show(root, id) {
   close()
   const a = activities.find(b => String(b.activityId) === id)
@@ -878,7 +946,7 @@ export async function show(root, id) {
     zt = z.reduce((p, q) => p + q, 0),
     { f, names } = zonesOf(a)
   document.body.classList.toggle('mapfull', !!gps)
-  const top = `<div class="wrap top"><div><small><i class="dot" style="--c:var(--${a.sport});margin-right:.4rem"></i>${day(a.day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} at ${a.startTimeLocal.slice(11, 16)}${a.locationName ? `, ${esc(a.locationName)}` : ''}</small><h1 tabindex="-1">${title(a)}</h1><small>${[x.device || a.device, x.gear].filter(Boolean).map(esc).join(', ')}</small></div></div>`
+  const top = `<div class="wrap top"><div><small><i class="dot" style="--c:var(--${a.sport});margin-right:.4rem"></i>${day(a.day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} at ${a.startTimeLocal.slice(11, 16)}${a.locationName ? `, ${esc(a.locationName)}` : ''}</small><div class="name"><h1 tabindex="-1">${title(a)}</h1></div><p class="said" role="status" hidden></p><small>${[x.device || a.device, x.gear].filter(Boolean).map(esc).join(', ')}</small></div></div>`
   root.innerHTML = `${gps ? '' : top}${gps ? `<div class="mapbox"><div id="map"></div><div class="over"><button class="btn go" id="fly">Fly the route</button><div class="seg" id="tint" role="group" aria-label="Colour the route by"></div></div><div class="scale" hidden></div></div><button class="btn" id="bare" aria-expanded="true">Hide stats</button>` : ''}
 <div class="${gps ? 'panel' : 'wrap'}"${gps ? ' tabindex="0" role="region" aria-label="Activity stats"' : ''}>${gps ? top : ''}${/virtual/.test(a.type) && gps ? '<p class="muted" style="margin-top:.8rem">This was a virtual ride, so the route is where the app placed it on the map.</p>' : ''}<section class="${gps ? '' : 'block'}"><div class="big">${nums.map(([l, v]) => `<div><small>${l}</small><span class="num">${v}</span></div>`).join('')}</div><p class="did">${insight(a)}</p></section>
 ${s ? `<section class="${gps ? '' : 'block'}"><div class="head"><h2>${gps ? 'Along the way' : 'During the session'}</h2><div class="seg" id="axis" role="group" aria-label="Chart axis"><button data-v="distance" aria-pressed="${s.distance?.at(-1) > 0}">Distance</button><button data-v="time" aria-pressed="${!(s.distance?.at(-1) > 0)}">Time</button></div></div><div class="part" id="part" aria-live="polite"></div><div class="lanes"></div></section>` : `<p class="note">${MISSING[x.missing]}</p>`}
@@ -893,6 +961,7 @@ ${s ? `<section class="${gps ? '' : 'block'}"><div class="head"><h2>${gps ? 'Alo
           .join('')}</div></section>`
       : ''
   }${Object.keys(x.curve || {}).length > 3 ? `<section class="block"><h2>Best power</h2><p class="muted" style="margin:.3rem 0 .8rem">The most watts you held for each length of time.</p>${curve(x.curve)}</section>` : ''}</div></div>${a.sid ? `<p class="source"><a href="https://www.strava.com/activities/${a.sid}" target="_blank" rel="noopener">View on Strava</a></p>` : ''}</div>`
+  if (a.sid) renaming($('.top', root), a)
   $('h1', root).focus({ preventScroll: true })
   const bySpeed = (rows, i) => {
     const m = Math.max(...rows.map(r => r.average_speed || 0))
