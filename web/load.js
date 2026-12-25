@@ -2,7 +2,7 @@ import { bars, sportDays, sportRows } from './charts.js'
 import * as C from './coach.js'
 import { $, SPORTS, activities, avg, day, hm, int, legend } from './lib.js'
 
-const sports = Object.entries(SPORTS).map(([k, [l]]) => [l, `var(--${k})`])
+const sports = Object.entries(SPORTS).map(([k, [l]]) => [l, `var(--${k})`, k])
 const sign = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v))}`
 const partsOf = d => {
   const parts = Object.fromEntries(Object.keys(SPORTS).map(k => [k, 0]))
@@ -24,7 +24,7 @@ const weekStats = skip => {
 }
 const delta = (now, prev, unit = '') => {
   if (now == null || prev == null) return '<small class="delta">vs last week</small>'
-  return `<small class="delta"><b>${sign(now - prev)}${unit}</b> vs last week</small>`
+  return `<small class="delta"><b>${sign(now - prev)}${unit}</b> <span>vs last week</span></small>`
 }
 const column = (d, peak) => {
   const slept = C.of(d)?.sleep?.total,

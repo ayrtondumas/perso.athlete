@@ -165,7 +165,8 @@ small {
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1rem;
+  align-items: center;
+  gap: 0.35rem 0.7rem;
   font-size: 0.86rem;
   color: var(--muted);
 }
@@ -175,6 +176,28 @@ small {
   height: 10px;
   border-radius: 3px;
   margin-right: 0.4rem;
+}
+.legend.icons {
+  justify-content: center;
+}
+.legend .sport {
+  display: inline-grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 18%, transparent);
+  color: var(--c);
+  flex: none;
+}
+.legend .sport svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .chart {
   position: relative;
@@ -1464,6 +1487,7 @@ thead th {
   font-weight: 400;
   font-size: 0.86rem;
   color: var(--muted);
+  white-space: nowrap;
 }
 .tag {
   background: var(--tile);
@@ -1947,7 +1971,7 @@ progress {
   height: 1.2rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -2118,11 +2142,11 @@ progress {
   color: inherit;
 }
 #sportTabs svg {
-  width: 1.05rem;
-  height: 1.05rem;
+  width: 1.15rem;
+  height: 1.15rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -2133,6 +2157,12 @@ progress {
   .meters,
   .meters.tight {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .meters.three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .meters small {
+    white-space: nowrap;
   }
   .pick {
     flex: 1 1 100%;
@@ -2177,15 +2207,37 @@ progress {
 .meters.three {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+.meters.three > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.meters.three small:first-child {
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.meters.three .num {
+  margin-top: 0.12rem;
+}
 .delta {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.28em;
   margin-top: 0.3rem;
   font-size: 0.78rem;
   line-height: 1.25;
 }
+.delta b,
+.delta span {
+  white-space: nowrap;
+}
 .delta b {
   font-weight: 700;
   color: var(--text);
+}
+.delta span {
+  min-width: 0;
 }
 #week .head small {
   color: var(--muted);
@@ -2223,8 +2275,38 @@ progress {
   #range button {
     padding: 0.32rem 0.62rem;
   }
+  .meters.three {
+    gap: 0.4rem;
+  }
+  .meters.three > div {
+    padding: 0.58rem 0.42rem 0.62rem;
+  }
+  .meters.three small:first-child {
+    font-size: 0.7rem;
+  }
   .meters.three .num {
     font-size: 1.1rem;
+  }
+  .meters.three .delta {
+    display: grid;
+    gap: 0.05rem;
+    font-size: 0.68rem;
+  }
+  thead th {
+    font-size: 0.74rem;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+  }
+  td {
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+  }
+  td:not(:first-child),
+  td b {
+    white-space: nowrap;
+  }
+  .prog table {
+    font-size: 0.92rem;
   }
 }
 .plan > .head {

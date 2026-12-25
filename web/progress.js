@@ -5,6 +5,7 @@ import { loadChart, myWeekSection, trainingLoad } from './load.js'
 import { clamp, point, stage } from './canvas.js'
 import { paint } from './theme.js'
 import { POWER, zoneText } from './zones.js'
+import { ICONS } from './icons.js'
 
 const tau = Math.PI * 2,
   sum = v => v.reduce((a, b) => a + b, 0),
@@ -70,10 +71,6 @@ const mixed = [0, 1, 2].map(k => sum(mixWeeks.map(w => w.z[k]))),
     ['Moderate', 'var(--l-temp)'],
     ['Hard', 'var(--l-hr)'],
   ]
-const ICONS = {
-  ride: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="16.5" r="3.2"/><circle cx="17.5" cy="16.5" r="3.2"/><path d="M6.5 16.5 10 8.5h4.2l3.3 8M10 8.5 8.2 5.8H6M14.2 8.5l1.6-3.2h2.4"/></svg>',
-  run: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="14.2" cy="5.2" r="1.8"/><path d="M8 20.2 10.4 14l2.2 1.6 1.3 4.6M10.4 14 8.2 11.2 12 9.4l3.4 1.2 2.4 3.2M12 9.4 10.6 6.8"/></svg>',
-}
 const moving = a => a.movingDuration || a.duration || 0
 const runs = activities.filter(a => a.sport === 'run'),
   rides = activities.filter(a => a.sport === 'ride')

@@ -35,7 +35,7 @@ let zoom = 1,
 const goal = (l, v, m, t) =>
   `<div class="goal"><p><b>${l}</b><b>${t}</b></p><div class="bar"><span style="width:${Math.min(100, (v / m) * 100)}%"></span></div></div>`
 const next = `<div class="next"><small class="muted">${C.done ? 'What’s next' : 'Next session, the dashed arc'}</small><h2>${C.doing}</h2><p class="muted">${C.why}</p></div>`
-const key = () => legend([['Sleep', paint.sleep], ...Object.entries(SPORTS).map(([k, [l]]) => [l, `var(--${k})`])])
+const key = () => legend([['Sleep', paint.sleep], ...Object.entries(SPORTS).map(([k, [l]]) => [l, `var(--${k})`, k])])
 const recap = n => {
   const d = days.slice(-n),
     s = d.filter(x => x.sleep?.total),

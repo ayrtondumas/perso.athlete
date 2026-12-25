@@ -1,4 +1,5 @@
 import { $, $$, SPORTS, activities, avg, data, day, esc, hm, int, km, onSeg, route, title } from './lib.js'
+import { ICONS } from './icons.js'
 import { calm, clamp, decode } from './canvas.js'
 import { FONTS, FRANCE, PATHS, PEAKS, SWITZERLAND, coarse } from './ground.js'
 import { Map as Globe, Marker, NavigationControl, LngLatBounds } from 'maplibre-gl'
@@ -9,14 +10,6 @@ const ZONE = [1, 2, 3, 4, 5].map(i => `var(--z${i})`)
 const HEAT = ['#fff3b0', '#ffc24d', '#ff7a3d', '#e02b4b', '#8f1050']
 export const SLOPE = ['#2f8fe0', '#a5d3f7', '#ffffff', '#ffab7a', '#e02b4b']
 const KIND = { ride: 'Ride', run: 'Run', swim: 'Swim', mountain: 'Mountain', other: 'Other' }
-const ICONS = {
-  '': '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.2" y="4.2" width="6.2" height="6.2" rx="1.4"/><rect x="13.6" y="4.2" width="6.2" height="6.2" rx="1.4"/><rect x="4.2" y="13.6" width="6.2" height="6.2" rx="1.4"/><rect x="13.6" y="13.6" width="6.2" height="6.2" rx="1.4"/></svg>',
-  ride: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="16.5" r="3.2"/><circle cx="17.5" cy="16.5" r="3.2"/><path d="M6.5 16.5 10 8.5h4.2l3.3 8M10 8.5 8.2 5.8H6M14.2 8.5l1.6-3.2h2.4"/></svg>',
-  run: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="14.2" cy="5.2" r="1.8"/><path d="M8 20.2 10.4 14l2.2 1.6 1.3 4.6M10.4 14 8.2 11.2 12 9.4l3.4 1.2 2.4 3.2M12 9.4 10.6 6.8"/></svg>',
-  swim: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="16.4" cy="7.2" r="1.7"/><path d="M4 15.2c1.4-1.2 2.6-1.2 4 0s2.6 1.2 4 0 2.6-1.2 4 0 2.6 1.2 4 0M4 18.6c1.4-1.2 2.6-1.2 4 0s2.6 1.2 4 0 2.6-1.2 4 0 2.6 1.2 4 0M8.2 13.4 12 9.8l3.2 1.4"/></svg>',
-  mountain: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 18.5 6.2-11 3.1 5.2 2.1-3.2 5.6 9z"/><path d="m8.2 11.2 1.5-2.6 1.6 2.4"/></svg>',
-  other: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.2"/><path d="M12 8.4v4.2l2.6 1.6"/></svg>',
-}
 const SPORT_OPTIONS = [['', 'All'], ...Object.entries(SPORTS).map(([k, [l]]) => [k, l])]
 const sportPick = () =>
   `<div class="pick" id="fs"><button type="button" class="pick-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Activity style"><span class="pick-ico">${ICONS['']}</span><span class="pick-name">All</span></button><ul class="pick-menu" role="listbox" hidden>${SPORT_OPTIONS.map(
