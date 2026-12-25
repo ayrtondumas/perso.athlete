@@ -204,20 +204,26 @@ function decode(s) {
   }
   return out
 }
-export function route(a, w = 200, h = 140, pad = 14) {
-  if (!a.line) return ''
-  const p = decode(a.line),
+export function fit(line, w, h, pad) {
+  const p = decode(line),
     k = Math.cos((p[0][0] * Math.PI) / 180),
     xs = p.map(q => q[1] * k),
-    ys = p.map(q => -q[0])
-  const x0 = Math.min(...xs),
+    ys = p.map(q => -q[0]),
+    x0 = Math.min(...xs),
     y0 = Math.min(...ys),
     dx = Math.max(...xs) - x0,
     dy = Math.max(...ys) - y0,
-    s = Math.min((w - 2 * pad) / (dx || 1e-9), (h - 2 * pad) / (dy || 1e-9))
-  const ox = (w - dx * s) / 2,
-    oy = (h - dy * s) / 2
-  return `<svg class="route" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path stroke="${SPORTS[a.sport][1]}" d="M${xs.map((x, i) => `${(ox + (x - x0) * s).toFixed(1)} ${(oy + (ys[i] - y0) * s).toFixed(1)}`).join('L')}"/></svg>`
+    s = Math.min((w - 2 * pad) / Math.max(dx, 2e-3), (h - 2 * pad) / Math.max(dy, 2e-3)),
+    ox = (w - dx * s) / 2 - x0 * s,
+    oy = (h - dy * s) / 2 - y0 * s
+  return { points: xs.map((x, i) => [ox + x * s, oy + ys[i] * s]), place: (x, y) => [(x - ox) / s / k, (oy - y) / s] }
+}
+export function route(a, w = 200, h = 140, pad = 14) {
+  if (!a.line) return ''
+  const path = fit(a.line, w, h, pad)
+    .points.map(p => p.map(v => v.toFixed(1)).join(' '))
+    .join('L')
+  return `<svg class="route" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path stroke="${SPORTS[a.sport][1]}" d="M${path}"/></svg>`
 }
 export const title = a => esc(a.strava || a.activityName || 'Activity')
 export const filter = (id, all = 'All') =>

@@ -62,6 +62,7 @@ const PAGE = `<div class="mapbox"><div id="planmap"></div>
 <button class="btn" id="slopes" aria-pressed="true" hidden>Slopes over 30°</button>
 <form id="search" role="search"><input type="search" placeholder="Find a place" aria-label="Find a place" autocomplete="off"><div id="places" hidden></div></form></div>
 <p class="hint" id="hint" role="status" hidden></p></div>
+<button class="btn" id="bare" aria-expanded="true">Hide panel</button>
 <div class="panel plan" id="routes" tabindex="0" role="region" aria-label="Your routes"></div>
 <div class="panel plan" id="editor" tabindex="0" role="region" aria-label="Edit a route" hidden>
 <div class="head"><a class="btn" href="#map">All routes</a><span id="said" role="status"></span></div>
@@ -397,6 +398,7 @@ function world(root) {
   addEventListener('resize', room)
   return {
     map,
+    room,
     mine,
     redraw,
     pin,
@@ -737,6 +739,12 @@ export function openMap(root, id) {
     view = null
     return
   }
+  $('#bare', root).onclick = e => {
+    const bare = document.body.classList.toggle('bare')
+    e.target.textContent = bare ? 'Show panel' : 'Hide panel'
+    e.target.setAttribute('aria-expanded', !bare)
+    view.world.room()
+  }
   onSeg($('#view', root), v => {
     flat = v === '2d'
     view.world.turn()
@@ -844,5 +852,5 @@ export function closeMap() {
   view = null
   editing = false
   onTopo = false
-  document.body.classList.remove('planning', 'topo')
+  document.body.classList.remove('planning', 'topo', 'bare')
 }
