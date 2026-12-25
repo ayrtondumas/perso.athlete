@@ -14,3 +14,4 @@ src/athlete/static/sky.css
 src/athlete/static/loading.js
 src/athlete/static/theme-start.js
 src/athlete/static/maplibre-gl*
+src/athlete/static/maplibre-contour*

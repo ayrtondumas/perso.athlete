@@ -14,3 +14,4 @@ await build({
 })
 await copyFile('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs', `${out}/maplibre-gl-worker.mjs`)
 await copyFile('node_modules/maplibre-gl/LICENSE.txt', `${out}/maplibre-gl.LICENSE.txt`)
+await copyFile('node_modules/maplibre-contour/LICENSE', `${out}/maplibre-contour.LICENSE.txt`)

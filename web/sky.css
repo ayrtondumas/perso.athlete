@@ -487,7 +487,7 @@ body:has(main.full) {
 }
 .row {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1.6fr) repeat(5, minmax(0, 0.62fr));
+  grid-template-columns: 120px minmax(0, 1.6fr) repeat(5, minmax(0, 0.62fr));
   gap: 0 1rem;
   align-items: center;
   padding: 0.55rem 0.8rem;
@@ -509,6 +509,27 @@ body:has(main.full) {
   height: 60px;
   display: grid;
   place-items: center;
+}
+.row .pic.lit {
+  position: relative;
+  height: auto;
+  aspect-ratio: 120 / 78;
+  overflow: hidden;
+  border-radius: 0.8rem;
+  background: var(--page);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.pic.lit > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pic.lit .route path {
+  filter: drop-shadow(0 0 2px var(--c));
+}
+[data-theme='light'] .pic.lit .route path {
+  filter: drop-shadow(0 0 0.6px #130b19) drop-shadow(0 0 0.6px #130b19);
 }
 .row .pic i,
 .dot {
@@ -806,7 +827,7 @@ body:has(main.full) {
     width: calc(100% - 2rem);
   }
   .row {
-    grid-template-columns: 64px minmax(0, 1fr) auto auto;
+    grid-template-columns: 84px minmax(0, 1fr) auto auto;
     gap: 0 0.8rem;
   }
   .row .m {
@@ -1641,7 +1662,6 @@ progress {
   inset: 0;
   font: inherit;
 }
-.planning #bare,
 .plan [disabled] {
   opacity: 0.4;
   pointer-events: none;
@@ -2357,6 +2377,15 @@ progress {
   .planning .maplibregl-ctrl-top-right {
     top: 4rem;
   }
+  .planning #bare {
+    top: 5rem;
+  }
+  .planning:not(.bare) .mapbox .over {
+    max-width: calc(100% - var(--panel) - 14rem);
+  }
+  .planning.bare .mapbox .over {
+    max-width: calc(100% - 14rem);
+  }
 }
 .topo .panel {
   background: color-mix(in srgb, var(--background) 93%, transparent);
@@ -2370,5 +2399,51 @@ progress {
   }
   .mapfull:not(.planning, .bare) .mapbox .over {
     max-width: calc(100% - var(--panel) - 14rem);
+  }
+}
+.mapfull:not(.planning) .panel {
+  background: color-mix(in srgb, var(--background) 92%, transparent);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .mapfull:not(.planning) .panel {
+    background: var(--page);
+  }
+}
+.mapfull:not(.planning) #fly {
+  background: #8c58b6;
+  color: #fff;
+}
+@media (max-width: 860px) {
+  .mapfull:not(.planning) #bare {
+    top: 3.5rem;
+  }
+}
+@media (max-width: 860px) {
+  .planning #bare,
+  .planning.bare #bare {
+    top: auto;
+    right: 3.2rem;
+    bottom: calc(50svh + 0.5rem);
+  }
+  .planning.bare #bare {
+    bottom: 0.5rem;
+  }
+  .planning .hint {
+    bottom: calc(50svh + 3.4rem);
+  }
+  .planning.bare .hint {
+    bottom: 3.4rem;
+  }
+}
+@media (max-width: 720px) {
+  .row {
+    grid-template-columns: 72px minmax(0, 1fr) auto auto;
+  }
+  .row .topline {
+    flex-wrap: wrap;
+  }
+  .row .topline .t {
+    flex: 1 0 100%;
+    max-width: 100%;
   }
 }

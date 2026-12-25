@@ -1,11 +1,13 @@
 import { $, $$, SPORTS, activities, avg, data, day, esc, hm, int, km, onSeg, route, title } from './lib.js'
 import { ICONS } from './icons.js'
 import { calm, clamp, decode } from './canvas.js'
-import { FONTS, FRANCE, PATHS, PEAKS, SWITZERLAND, coarse } from './ground.js'
+import { FONTS, FRANCE, PATHS, SWITZERLAND, coarse } from './ground.js'
+import { PLACES, base, landscape, onTheme, repaint, sketch, sky, theme } from './contour.js'
 import { Map as Globe, Marker, NavigationControl, LngLatBounds } from 'maplibre-gl'
 import { WORK, workOf } from './work.js'
 
 const HUE = { ride: '#a98be8', run: '#ff9a57', swim: '#54b6f0', mountain: '#4fd394', other: '#b7afbd' }
+const TRAIL = { ...HUE, ride: '#ffd166' }
 const ZONE = [1, 2, 3, 4, 5].map(i => `var(--z${i})`)
 const HEAT = ['#fff3b0', '#ffc24d', '#ff7a3d', '#e02b4b', '#8f1050']
 export const SLOPE = ['#2f8fe0', '#a5d3f7', '#ffffff', '#ffab7a', '#e02b4b']
@@ -137,6 +139,52 @@ const quantile = (v, q) => {
   return s[Math.round(q * (s.length - 1))]
 }
 
+const PIC = [120, 78, 12]
+const drawn = new Map(),
+  waiting = []
+let busy = 0
+function next() {
+  while (busy < 3 && waiting.length) {
+    const e = waiting.shift(),
+      id = e.dataset.pic,
+      name = theme()
+    if (!e.isConnected) continue
+    busy++
+    const a = activities.find(b => String(b.activityId) === id)
+    sketch(a.line, ...PIC)
+      .then(c => {
+        drawn.set(`${name}/${id}`, c)
+        if (name === theme()) e.prepend(c)
+      })
+      .catch(() => {})
+      .finally(() => {
+        busy--
+        next()
+      })
+  }
+}
+const eye = new IntersectionObserver(
+  seen => {
+    for (const { target, isIntersecting } of seen)
+      if (isIntersecting) {
+        eye.unobserve(target)
+        waiting.push(target)
+      }
+    next()
+  },
+  { rootMargin: '300px' },
+)
+function pictures(root) {
+  eye.disconnect()
+  waiting.length = 0
+  for (const e of $$('[data-pic]', root)) {
+    $('canvas', e)?.remove()
+    const c = drawn.get(`${theme()}/${e.dataset.pic}`)
+    c ? e.prepend(c) : eye.observe(e)
+  }
+}
+onTheme(() => pictures(document))
+
 export function list(root, reload) {
   let sport = '',
     text = '',
@@ -148,7 +196,7 @@ export function list(root, reload) {
     const cell = (l, v, c = '') => `<span class="v ${c}">${v ? `<b>${v}</b><small>${l}</small>` : ''}</span>`,
       [label, fmt] = speedOf(a.sport)
     const work = workOf(a, data)
-    return `<a class="row" href="#activities/${a.activityId}" style="--c:var(--${a.sport})"><span class="pic">${a.line ? route(a, 92, 60, 5) : '<i></i>'}</span><span class="who"><span class="topline"><b class="t">${title(a)}</b>${work ? `<span class="work work-${work}">${WORK[work]}</span>` : ''}</span><small>${day(a.day, { weekday: 'short', day: 'numeric', month: 'short', year: a.day.slice(0, 4) === data.today.slice(0, 4) ? undefined : 'numeric' })}, ${KIND[a.sport].toLowerCase()}${indoor(a) && a.sport === 'ride' ? ' indoors' : ''}</small></span>${cell('distance', a.distance > 0 && far(a, a.distance))}${cell('time', hm(moving(a)))}${cell(label.toLowerCase(), a.distance > 0 && moving(a) && fmt(a.distance / moving(a)), 'm')}${cell('climb', a.elevationGain > 20 && `${int(a.elevationGain)} m`, 'm')}${cell(a.guess || a.source ? 'load, estimated' : 'load', a.activityTrainingLoad && int(a.activityTrainingLoad), 'm')}</a>`
+    return `<a class="row" href="#activities/${a.activityId}" style="--c:var(--${a.sport})">${a.line ? `<span class="pic lit" data-pic="${a.activityId}" style="--c:${TRAIL[a.sport]}">${route(a, ...PIC)}</span>` : '<span class="pic"><i></i></span>'}<span class="who"><span class="topline"><b class="t">${title(a)}</b>${work ? `<span class="work work-${work}">${WORK[work]}</span>` : ''}</span><small>${day(a.day, { weekday: 'short', day: 'numeric', month: 'short', year: a.day.slice(0, 4) === data.today.slice(0, 4) ? undefined : 'numeric' })}, ${KIND[a.sport].toLowerCase()}${indoor(a) && a.sport === 'ride' ? ' indoors' : ''}</small></span>${cell('distance', a.distance > 0 && far(a, a.distance))}${cell('time', hm(moving(a)))}${cell(label.toLowerCase(), a.distance > 0 && moving(a) && fmt(a.distance / moving(a)), 'm')}${cell('climb', a.elevationGain > 20 && `${int(a.elevationGain)} m`, 'm')}${cell(a.guess || a.source ? 'load, estimated' : 'load', a.activityTrainingLoad && int(a.activityTrainingLoad), 'm')}</a>`
   }
   const found = () =>
     activities
@@ -181,6 +229,7 @@ export function list(root, reload) {
       })
       .join('')
     $('#more', root).hidden = all.length <= shown
+    pictures(root)
   }
   $('#reload', root).onclick = reload
   const reset = () => {
@@ -286,7 +335,7 @@ function globe(a, pts, tint, onPick) {
   const box = pts.reduce((b, p) => b.extend(p), new LngLatBounds(pts[0], pts[0]))
   const map = new Globe({
     container: 'map',
-    style: sat,
+    style: base(),
     bounds: box,
     fitBoundsOptions: { padding: 60 },
     maxPitch: 80,
@@ -331,7 +380,7 @@ function globe(a, pts, tint, onPick) {
     }
     return stops.length > 3
       ? ['interpolate', ['linear'], ['line-progress'], ...stops]
-      : ['interpolate', ['linear'], ['line-progress'], 0, HUE[a.sport], 1, HUE[a.sport]]
+      : ['interpolate', ['linear'], ['line-progress'], 0, TRAIL[a.sport], 1, TRAIL[a.sport]]
   }
   const view = ms => {
     const c = map.cameraForBounds(box, { padding: innerWidth < 860 ? 30 : 60, pitch: 0, bearing: facing })
@@ -339,18 +388,18 @@ function globe(a, pts, tint, onPick) {
   }
   map.on('style.load', () => {
     map.addSource('dem', TERRAIN)
-    map.setTerrain({ source: 'dem', exaggeration: 1.3 })
-    map.setSky({
-      'sky-color': '#24344f',
-      'horizon-color': '#c9b8dc',
-      'fog-color': '#c9b8dc',
-      'sky-horizon-blend': 0.6,
-      'horizon-fog-blend': 0.6,
-      'fog-ground-blend': 0.85,
-    })
+    map.setTerrain({ source: 'dem', exaggeration: 1.5 })
+    map.setSky(sky())
     map.addSource('route', { type: 'geojson', lineMetrics: true, data: feature(pts) })
     map.addSource('part', { type: 'geojson', data: feature(part || pts.slice(0, 2)) })
     const round = { 'line-cap': 'round', 'line-join': 'round' }
+    map.addLayer({
+      id: 'halo',
+      type: 'line',
+      source: 'route',
+      layout: round,
+      paint: { 'line-color': TRAIL[a.sport], 'line-width': 26, 'line-blur': 22, 'line-opacity': 0.55 },
+    })
     map.addLayer({
       id: 'edge',
       type: 'line',
@@ -373,7 +422,10 @@ function globe(a, pts, tint, onPick) {
       paint: { 'line-width': 5, 'line-gradient': gradient() },
     })
     map.addSource('paths', PATHS)
-    map.addLayer(PEAKS)
+    for (const layer of PLACES) map.addLayer(layer)
+    repaint(map)
+    const mode = theme()
+    landscape(map, box, 'halo', () => !dead && mode === theme() && map.getLayer('halo'))
     if (first) {
       first = false
       view(1600)
@@ -507,6 +559,7 @@ function globe(a, pts, tint, onPick) {
     moved = true
     stop()
   })
+  const forget = onTheme(() => map.setStyle(base(), { diff: false }))
   return {
     map,
     fly,
@@ -529,6 +582,7 @@ function globe(a, pts, tint, onPick) {
     },
     end: () => {
       dead = true
+      forget()
       stop()
       map.remove()
     },
@@ -950,7 +1004,7 @@ ${s ? `<section class="${gps ? '' : 'block'}"><div class="head"><h2>${gps ? 'Alo
     onSeg($('#axis'), v => plot.axis(v))
   }
   if (!gps) return
-  const plain = { color: () => HUE[a.sport] },
+  const plain = { color: () => TRAIL[a.sport] },
     tints = { '': ['Plain', plain] }
   for (const [k, l] of [
     ['hr', 'Heart rate'],
