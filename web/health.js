@@ -98,7 +98,7 @@ function heart(el) {
 export function health(root) {
   if (!last(GET.steps) && !last(GET.slept) && !last(GET.rhr)) {
     root.innerHTML =
-      '<h1>Health</h1><p class="muted wideText">Your sleep, heart rate and steps come from Garmin. Connect it on the Account page to see them here.</p>'
+      '<section class="block"><h1>Health</h1><p class="muted wideText">Your sleep, heart rate and steps come from Garmin. Connect it on the Account page to see them here.</p></section>'
     return
   }
   const sleep = last(GET.sleep),
@@ -108,13 +108,13 @@ export function health(root) {
   const dial = (found, max, color, text, title, note) =>
     `<div class="tile ringed">${ring(found ? found.v : 0, max, color, found ? text : '–')}<h3>${title}</h3><small>${found ? note : 'No data'}</small></div>`
   const shown = Object.keys(METRICS).filter(k => last(GET[k]))
-  root.innerHTML = `<p class="muted">${day(data.today, { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>Health</h1>
+  root.innerHTML = `<section class="block"><p class="muted">${day(data.today, { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>Health</h1>
 <div class="tiles">${dial(sleep, 100, 'var(--s-light)', sleep?.v, 'Sleep score', sleep && `${when(sleep.d)}, ${hm(sleep.day.sleep.total)}`)}
 ${dial(battery, 100, 'var(--swim)', battery?.v, 'Body Battery', battery && `${when(battery.d)}, peak ${battery.day.bbmax ?? '–'}`)}
 ${dial(steps, goal(), 'var(--mountain)', steps && int(steps.v), 'Steps', steps && `${when(steps.d)}, goal ${int(goal())}`)}
-${dial({ v: minutes }, 150, 'var(--run)', minutes, 'Intensity minutes', 'This week, goal 150')}</div>
-<div class="tile detail"><div class="head"><div><h2 id="metric"></h2><small id="metricNote"></small></div><div class="seg" id="healthRange" role="group" aria-label="Period"><button data-v="7" aria-pressed="false">Week</button><button data-v="28" aria-pressed="true">4 weeks</button><button data-v="365" aria-pressed="false">Year</button></div></div><div id="metricChart"></div><div id="metricKey"></div></div>
-<div class="tiles three">${shown
+${dial({ v: minutes }, 150, 'var(--run)', minutes, 'Intensity minutes', 'This week, goal 150')}</div></section>
+<section class="block tile detail"><div class="head"><div><h2 id="metric"></h2><small id="metricNote"></small></div><div class="seg" id="healthRange" role="group" aria-label="Period"><button data-v="7" aria-pressed="false">Week</button><button data-v="28" aria-pressed="true">4 weeks</button><button data-v="365" aria-pressed="false">Year</button></div></div><div id="metricChart"></div><div id="metricKey"></div></section>
+<section class="block"><div class="tiles three">${shown
     .map(k => {
       const [label, format] = METRICS[k],
         now = last(GET[k]),
@@ -122,8 +122,8 @@ ${dial({ v: minutes }, 150, 'var(--run)', minutes, 'Intensity minutes', 'This we
         [status, tone] = (k === 'hrv' && STATUS[now.day.hrv.status]) || []
       return `<button class="tile metric" data-k="${k}" aria-pressed="false"><span class="line"><h3>${label}</h3>${status ? `<span class="tag ${tone}">${status}</span>` : ''}</span><span class="num">${format(now.v)}</span><small>${when(now.d)}${normal ? `, usually ${plain(format(k === 'slept' ? normal : Math.round(normal)))}` : ''}</small><span class="mini"></span></button>`
     })
-    .join('')}</div>
-<div class="tile detail" id="heartBox"><h3>Heart rate through the day</h3><div id="heart"></div><div id="heartKey"></div></div>`
+    .join('')}</div></section>
+<section class="block tile detail" id="heartBox"><h3>Heart rate through the day</h3><div id="heart"></div><div id="heartKey"></div></section>`
   let metric = shown[0],
     n = 28
   const detail = () => {

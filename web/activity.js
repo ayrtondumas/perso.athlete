@@ -1,8 +1,10 @@
-import { $, $$, SPORTS, activities, avg, data, day, esc, filter, hm, int, km, onSeg, route, title } from './lib.js'
+import { $, $$, SPORTS, activities, avg, data, day, esc, hm, int, km, onSeg, route, title } from './lib.js'
+import { ICONS } from './icons.js'
 import { calm, clamp, decode } from './canvas.js'
 import { FONTS, FRANCE, PATHS, SWITZERLAND, coarse } from './ground.js'
 import { PLACES, base, landscape, onTheme, repaint, sketch, sky, theme } from './contour.js'
 import { Map as Globe, Marker, NavigationControl, LngLatBounds } from 'maplibre-gl'
+import { WORK, workOf } from './work.js'
 
 const HUE = { ride: '#a98be8', run: '#ff9a57', swim: '#54b6f0', mountain: '#4fd394', other: '#b7afbd' }
 const TRAIL = { ...HUE, ride: '#ffd166' }
@@ -10,6 +12,80 @@ const ZONE = [1, 2, 3, 4, 5].map(i => `var(--z${i})`)
 const HEAT = ['#fff3b0', '#ffc24d', '#ff7a3d', '#e02b4b', '#8f1050']
 export const SLOPE = ['#2f8fe0', '#a5d3f7', '#ffffff', '#ffab7a', '#e02b4b']
 const KIND = { ride: 'Ride', run: 'Run', swim: 'Swim', mountain: 'Mountain', other: 'Other' }
+const SPORT_OPTIONS = [['', 'All'], ...Object.entries(SPORTS).map(([k, [l]]) => [k, l])]
+const sportPick = () =>
+  `<div class="pick" id="fs"><button type="button" class="pick-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Activity style"><span class="pick-ico">${ICONS['']}</span><span class="pick-name">All</span></button><ul class="pick-menu" role="listbox" hidden>${SPORT_OPTIONS.map(
+    ([k, l], i) =>
+      `<li role="option" tabindex="-1" data-v="${k}" aria-selected="${i === 0}"><span class="pick-ico">${ICONS[k]}</span>${l}</li>`,
+  ).join('')}</ul></div>`
+function bindPick(root, fn) {
+  const button = $('button', root),
+    menu = $('[role=listbox]', root),
+    options = $$('[role=option]', root)
+  let active = 0
+  const close = () => {
+    menu.hidden = true
+    button.setAttribute('aria-expanded', 'false')
+  }
+  const paint = value => {
+    const i = Math.max(
+      0,
+      options.findIndex(o => o.dataset.v === value),
+    )
+    active = i
+    options.forEach((o, n) => o.setAttribute('aria-selected', n === i))
+    $('.pick-ico', button).innerHTML = ICONS[value]
+    $('.pick-name', button).textContent = SPORT_OPTIONS[i][1]
+    button.setAttribute('aria-label', `Activity style, ${SPORT_OPTIONS[i][1]}`)
+  }
+  const choose = value => {
+    paint(value)
+    close()
+    button.focus()
+    fn(value)
+  }
+  const open = () => {
+    menu.hidden = false
+    button.setAttribute('aria-expanded', 'true')
+    options[active].focus()
+  }
+  button.onclick = () => (menu.hidden ? open() : close())
+  button.onkeydown = e => {
+    if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      open()
+    }
+  }
+  menu.onkeydown = e => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      close()
+      button.focus()
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      active = (active + (e.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length
+      options[active].focus()
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      active = 0
+      options[0].focus()
+    } else if (e.key === 'End') {
+      e.preventDefault()
+      active = options.length - 1
+      options[active].focus()
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      choose(options[active].dataset.v)
+    }
+  }
+  menu.onclick = e => {
+    const option = e.target.closest('[role=option]')
+    if (option) choose(option.dataset.v)
+  }
+  document.addEventListener('pointerdown', e => {
+    if (!root.contains(e.target)) close()
+  })
+}
 const EFFECT = {
   AEROBIC_BASE: 'It built your endurance.',
   RECOVERY: 'It helped you recover.',
@@ -114,12 +190,13 @@ export function list(root, reload) {
     text = '',
     order = 'day',
     shown = 40
-  root.innerHTML = `<h1 id="count"></h1><div class="tools">${filter('fs')}<input type="search" id="find" placeholder="Search by name or place" aria-label="Search activities"><select id="order" aria-label="Sort by"><option value="day">Newest first</option><option value="distance">Longest distance</option><option value="time">Longest time</option><option value="elevationGain">Most climbing</option><option value="activityTrainingLoad">Hardest</option></select><button class="btn" id="reload">Reload activities</button></div><div id="rows"></div><button class="more" id="more">Show more</button>`
+  root.innerHTML = `<section class="block"><h1 id="count"></h1><div class="tools">${sportPick()}<input type="search" id="find" placeholder="Search by name or place" aria-label="Search activities"><select id="order" aria-label="Sort by"><option value="day">Newest first</option><option value="distance">Longest distance</option><option value="time">Longest time</option><option value="elevationGain">Most climbing</option><option value="activityTrainingLoad">Hardest</option></select><button class="btn" id="reload">Reload activities</button></div><div id="rows"></div><button class="more" id="more">Show more</button></section>`
   const value = a => (order === 'time' ? moving(a) : a[order] || 0)
   const row = a => {
     const cell = (l, v, c = '') => `<span class="v ${c}">${v ? `<b>${v}</b><small>${l}</small>` : ''}</span>`,
       [label, fmt] = speedOf(a.sport)
-    return `<a class="row" href="#activities/${a.activityId}" style="--c:var(--${a.sport})">${a.line ? `<span class="pic lit" data-pic="${a.activityId}" style="--c:${TRAIL[a.sport]}">${route(a, ...PIC)}</span>` : '<span class="pic"><i></i></span>'}<span><b class="t">${title(a)}</b><small>${day(a.day, { weekday: 'short', day: 'numeric', month: 'short', year: a.day.slice(0, 4) === data.today.slice(0, 4) ? undefined : 'numeric' })}, ${KIND[a.sport].toLowerCase()}${indoor(a) && a.sport === 'ride' ? ' indoors' : ''}</small></span>${cell('distance', a.distance > 0 && far(a, a.distance))}${cell('time', hm(moving(a)))}${cell(label.toLowerCase(), a.distance > 0 && moving(a) && fmt(a.distance / moving(a)), 'm')}${cell('climb', a.elevationGain > 20 && `${int(a.elevationGain)} m`, 'm')}${cell(a.guess || a.source ? 'load, estimated' : 'load', a.activityTrainingLoad && int(a.activityTrainingLoad), 'm')}</a>`
+    const work = workOf(a, data)
+    return `<a class="row" href="#activities/${a.activityId}" style="--c:var(--${a.sport})">${a.line ? `<span class="pic lit" data-pic="${a.activityId}" style="--c:${TRAIL[a.sport]}">${route(a, ...PIC)}</span>` : '<span class="pic"><i></i></span>'}<span class="who"><span class="topline"><b class="t">${title(a)}</b>${work ? `<span class="work work-${work}">${WORK[work]}</span>` : ''}</span><small>${day(a.day, { weekday: 'short', day: 'numeric', month: 'short', year: a.day.slice(0, 4) === data.today.slice(0, 4) ? undefined : 'numeric' })}, ${KIND[a.sport].toLowerCase()}${indoor(a) && a.sport === 'ride' ? ' indoors' : ''}</small></span>${cell('distance', a.distance > 0 && far(a, a.distance))}${cell('time', hm(moving(a)))}${cell(label.toLowerCase(), a.distance > 0 && moving(a) && fmt(a.distance / moving(a)), 'm')}${cell('climb', a.elevationGain > 20 && `${int(a.elevationGain)} m`, 'm')}${cell(a.guess || a.source ? 'load, estimated' : 'load', a.activityTrainingLoad && int(a.activityTrainingLoad), 'm')}</a>`
   }
   const found = () =>
     activities
@@ -159,7 +236,7 @@ export function list(root, reload) {
     shown = 40
     draw()
   }
-  onSeg($('#fs', root), v => {
+  bindPick($('#fs', root), v => {
     sport = v
     reset()
   })
@@ -803,11 +880,11 @@ export async function show(root, id) {
   document.body.classList.toggle('mapfull', !!gps)
   const top = `<div class="wrap top"><div><small><i class="dot" style="--c:var(--${a.sport});margin-right:.4rem"></i>${day(a.day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} at ${a.startTimeLocal.slice(11, 16)}${a.locationName ? `, ${esc(a.locationName)}` : ''}</small><h1 tabindex="-1">${title(a)}</h1><small>${[x.device || a.device, x.gear].filter(Boolean).map(esc).join(', ')}</small></div></div>`
   root.innerHTML = `${gps ? '' : top}${gps ? `<div class="mapbox"><div id="map"></div><div class="over"><button class="btn go" id="fly">Fly the route</button><div class="seg" id="tint" role="group" aria-label="Colour the route by"></div></div><div class="scale" hidden></div></div><button class="btn" id="bare" aria-expanded="true">Hide stats</button>` : ''}
-<div class="${gps ? 'panel' : 'wrap'}"${gps ? ' tabindex="0" role="region" aria-label="Activity stats"' : ''}>${gps ? top : ''}${/virtual/.test(a.type) && gps ? '<p class="muted" style="margin-top:.8rem">This was a virtual ride, so the route is where the app placed it on the map.</p>' : ''}<div class="big">${nums.map(([l, v]) => `<div><small>${l}</small><span class="num">${v}</span></div>`).join('')}</div><p class="did">${insight(a)}</p>
-${s ? `<div class="head"><h2>${gps ? 'Along the way' : 'During the session'}</h2><div class="seg" id="axis" role="group" aria-label="Chart axis"><button data-v="distance" aria-pressed="${s.distance?.at(-1) > 0}">Distance</button><button data-v="time" aria-pressed="${!(s.distance?.at(-1) > 0)}">Time</button></div></div><div class="part" id="part" aria-live="polite"></div><div class="lanes"></div>` : `<p class="note">${MISSING[x.missing]}</p>`}
+<div class="${gps ? 'panel' : 'wrap'}"${gps ? ' tabindex="0" role="region" aria-label="Activity stats"' : ''}>${gps ? top : ''}${/virtual/.test(a.type) && gps ? '<p class="muted" style="margin-top:.8rem">This was a virtual ride, so the route is where the app placed it on the map.</p>' : ''}<section class="${gps ? '' : 'block'}"><div class="big">${nums.map(([l, v]) => `<div><small>${l}</small><span class="num">${v}</span></div>`).join('')}</div><p class="did">${insight(a)}</p></section>
+${s ? `<section class="${gps ? '' : 'block'}"><div class="head"><h2>${gps ? 'Along the way' : 'During the session'}</h2><div class="seg" id="axis" role="group" aria-label="Chart axis"><button data-v="distance" aria-pressed="${s.distance?.at(-1) > 0}">Distance</button><button data-v="time" aria-pressed="${!(s.distance?.at(-1) > 0)}">Time</button></div></div><div class="part" id="part" aria-live="polite"></div><div class="lanes"></div></section>` : `<p class="note">${MISSING[x.missing]}</p>`}
 <div class="cols"><div id="tables"></div><div>${
     zt
-      ? `<section><h2>Heart rate zones</h2><div style="margin-top:.7rem">${z
+      ? `<section class="block"><h2>Heart rate zones</h2><div style="margin-top:.7rem">${z
           .map(
             (v, i) =>
               `<div class="z"><span>${names[i]}<br><small>${!f ? '' : i < 4 ? `${f[i]} to ${f[i + 1] - 1}` : `${f[i]} and up`}</small></span><div class="bar"><span style="width:${(v / Math.max(...z)) * 100}%;background:${ZONE[i]}"></span></div><span><b>${v < 60 ? `${Math.round(v)} s` : hm(v)}</b> <small>${Math.round((v / zt) * 100)}%</small></span></div>`,
@@ -815,7 +892,7 @@ ${s ? `<div class="head"><h2>${gps ? 'Along the way' : 'During the session'}</h2
           .reverse()
           .join('')}</div></section>`
       : ''
-  }${Object.keys(x.curve || {}).length > 3 ? `<section><h2>Best power</h2><p class="muted" style="margin:.3rem 0 .8rem">The most watts you held for each length of time.</p>${curve(x.curve)}</section>` : ''}</div></div>${a.sid ? `<p class="source"><a href="https://www.strava.com/activities/${a.sid}" target="_blank" rel="noopener">View on Strava</a></p>` : ''}</div>`
+  }${Object.keys(x.curve || {}).length > 3 ? `<section class="block"><h2>Best power</h2><p class="muted" style="margin:.3rem 0 .8rem">The most watts you held for each length of time.</p>${curve(x.curve)}</section>` : ''}</div></div>${a.sid ? `<p class="source"><a href="https://www.strava.com/activities/${a.sid}" target="_blank" rel="noopener">View on Strava</a></p>` : ''}</div>`
   $('h1', root).focus({ preventScroll: true })
   const bySpeed = (rows, i) => {
     const m = Math.max(...rows.map(r => r.average_speed || 0))
@@ -889,6 +966,7 @@ ${s ? `<div class="head"><h2>${gps ? 'Along the way' : 'During the session'}</h2
   }
   if (tabs.length) {
     let n = 0
+    T.classList.add('block')
     T.innerHTML = `<div class="seg" id="which" role="group" aria-label="Table">${tabs.map(([l], i) => `<button data-v="${i}" aria-pressed="${!i}">${l}</button>`).join('')}</div><div class="scroll"></div>`
     table(0)
     onSeg($('#which'), v => {

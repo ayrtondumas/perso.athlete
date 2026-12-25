@@ -1,3 +1,5 @@
+import { ICONS } from './icons.js'
+
 async function load() {
   const answer = await fetch('/api/data')
   if (answer.status === 401) location.assign('/login')
@@ -125,7 +127,13 @@ export function usual(get) {
   )
 }
 export const legend = items =>
-  `<div class="legend">${items.map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join('')}</div>`
+  `<div class="legend${items.some(([, , k]) => k) ? ' icons' : ''}">${items
+    .map(([l, c, k]) =>
+      k
+        ? `<span class="sport" role="img" aria-label="${esc(l)}" title="${esc(l)}" style="--c:${c}">${ICONS[k]}</span>`
+        : `<span><i style="background:${c}"></i>${l}</span>`,
+    )
+    .join('')}</div>`
 
 const tip = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'tip' }))
 export function showTip(e, text) {

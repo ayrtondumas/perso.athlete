@@ -42,6 +42,8 @@ const PAINT = {
     hue: { ride: '#8c58b6', run: '#d2601a', swim: '#1583c4', mountain: '#1a8a5e', other: '#7a7280' },
   },
 }
+const SUN = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>`
+const MOON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.2 8.2 0 1 1 9.8 3.5 6.6 6.6 0 0 0 20.5 14.2z"/></svg>`
 const root = document.documentElement,
   system = matchMedia('(prefers-color-scheme: light)')
 export const paint = { ...PAINT[root.dataset.theme] }
@@ -49,7 +51,11 @@ export function themeButton(b, redraw) {
   const set = name => {
     root.dataset.theme = name
     Object.assign(paint, PAINT[name])
-    b.textContent = name === 'dark' ? 'Light mode' : 'Dark mode'
+    const next = name === 'dark' ? 'light' : 'dark'
+    b.innerHTML = name === 'dark' ? SUN : MOON
+    b.title = name === 'dark' ? 'Light mode' : 'Dark mode'
+    b.setAttribute('aria-label', b.title)
+    b.dataset.next = next
     redraw()
   }
   b.onclick = () => {

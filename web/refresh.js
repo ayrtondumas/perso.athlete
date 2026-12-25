@@ -19,14 +19,21 @@ function notice(text, action = '', stay = false) {
 
 function busy(on) {
   running = on
-  for (const [id, label] of [
-    ['#refresh', 'Refresh'],
-    ['#reload', 'Reload activities'],
-  ]) {
-    const button = $(id)
-    if (!button) continue
-    button.textContent = on ? 'Refreshing' : label
-    button.setAttribute('aria-busy', on)
+  const refresh = $('#refresh')
+  if (refresh) {
+    refresh.setAttribute('aria-busy', on)
+    if (on) {
+      refresh.title = 'Refreshing'
+      refresh.setAttribute('aria-label', 'Refreshing')
+    } else if (refresh.title === 'Refreshing') {
+      refresh.title = 'Get the latest from Garmin and Strava'
+      refresh.setAttribute('aria-label', 'Refresh')
+    }
+  }
+  const reload = $('#reload')
+  if (reload) {
+    reload.textContent = on ? 'Refreshing' : 'Reload activities'
+    reload.setAttribute('aria-busy', on)
   }
 }
 
@@ -36,7 +43,11 @@ async function run(options, asked) {
   try {
     const end = await sync(options)
     checked = Date.now()
-    if (end.synced_at) $('#refresh').title = `Updated at ${new Date(end.synced_at * 1000).toTimeString().slice(0, 5)}`
+    if (end.synced_at) {
+      const stamp = `Updated at ${new Date(end.synced_at * 1000).toTimeString().slice(0, 5)}`
+      $('#refresh').title = stamp
+      $('#refresh').setAttribute('aria-label', `Refresh, ${stamp.toLowerCase()}`)
+    }
     const problem = trouble(end.problems)
     if (end.changed && (asked || !touched) && !problem) {
       location.reload()

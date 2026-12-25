@@ -1,6 +1,8 @@
 from datetime import date, datetime, timedelta
 from statistics import median
 
+from athlete.work import annotate
+
 DAYS = 365
 SAME_START_SECONDS = 180
 SHORTEST_SECONDS = 300
@@ -91,17 +93,19 @@ def build(today: date, health: dict, garmin: list[dict], strava: dict, curves: d
     activities = merge_activities(garmin, strava.get("activities") or [])
     dates = [str(today - timedelta(offset)) for offset in range(DAYS - 1, -1, -1)]
     known = health.get("days") or {}
-    return {
-        "today": str(today),
-        "days": [{"d": day, **known.get(day, {})} for day in dates],
-        "zones": health.get("zones") or [],
-        "hr": health.get("hr") or {},
-        "activities": activities,
-        "power": [
-            {"id": item["activityId"], "day": item["startTimeLocal"][:10], "curve": curves[str(item["sid"])]}
-            for item in activities
-            if curves.get(str(item.get("sid")))
-        ],
-        "ftp": strava.get("ftp"),
-        "weight": strava.get("weight"),
-    }
+    return annotate(
+        {
+            "today": str(today),
+            "days": [{"d": day, **known.get(day, {})} for day in dates],
+            "zones": health.get("zones") or [],
+            "hr": health.get("hr") or {},
+            "activities": activities,
+            "power": [
+                {"id": item["activityId"], "day": item["startTimeLocal"][:10], "curve": curves[str(item["sid"])]}
+                for item in activities
+                if curves.get(str(item.get("sid")))
+            ],
+            "ftp": strava.get("ftp"),
+            "weight": strava.get("weight"),
+        }
+    )
