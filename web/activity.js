@@ -1,7 +1,7 @@
 import { $, $$, SPORTS, activities, avg, data, day, esc, hm, int, km, onSeg, route, title } from './lib.js'
-import { ICONS, PENCIL } from './icons.js'
+import { CONTOURS, ICONS, PENCIL, TREE } from './icons.js'
 import { calm, clamp, decode } from './canvas.js'
-import { FONTS, FRANCE, PATHS, SWITZERLAND, coarse } from './ground.js'
+import { FONTS, FRANCE, PATHS, PEAKS, SWITZERLAND, coarse } from './ground.js'
 import { PLACES, base, landscape, onTheme, repaint, sketch, sky, theme } from './contour.js'
 import { Map as Globe, Marker, NavigationControl, LngLatBounds } from 'maplibre-gl'
 import { WORK, workOf } from './work.js'
@@ -331,11 +331,31 @@ export const sat = {
   ],
 }
 
+const LOOK = 'activity-map'
+const LOOKS = {
+  relief: { name: 'Relief', icon: CONTOURS, style: base, sky, height: 1.5 },
+  nature: {
+    name: 'Nature',
+    icon: TREE,
+    style: () => sat,
+    sky: () => ({
+      'sky-color': '#24344f',
+      'horizon-color': '#c9b8dc',
+      'fog-color': '#c9b8dc',
+      'sky-horizon-blend': 0.6,
+      'horizon-fog-blend': 0.6,
+      'fog-ground-blend': 0.85,
+    }),
+    height: 1.3,
+  },
+}
+let look = localStorage.getItem(LOOK) === 'nature' ? 'nature' : 'relief'
+
 function globe(a, pts, tint, onPick) {
   const box = pts.reduce((b, p) => b.extend(p), new LngLatBounds(pts[0], pts[0]))
   const map = new Globe({
     container: 'map',
-    style: base(),
+    style: LOOKS[look].style(),
     bounds: box,
     fitBoundsOptions: { padding: 60 },
     maxPitch: 80,
@@ -388,8 +408,8 @@ function globe(a, pts, tint, onPick) {
   }
   map.on('style.load', () => {
     map.addSource('dem', TERRAIN)
-    map.setTerrain({ source: 'dem', exaggeration: 1.5 })
-    map.setSky(sky())
+    map.setTerrain({ source: 'dem', exaggeration: LOOKS[look].height })
+    map.setSky(LOOKS[look].sky())
     map.addSource('route', { type: 'geojson', lineMetrics: true, data: feature(pts) })
     map.addSource('part', { type: 'geojson', data: feature(part || pts.slice(0, 2)) })
     const round = { 'line-cap': 'round', 'line-join': 'round' }
@@ -422,10 +442,15 @@ function globe(a, pts, tint, onPick) {
       paint: { 'line-width': 5, 'line-gradient': gradient() },
     })
     map.addSource('paths', PATHS)
-    for (const layer of PLACES) map.addLayer(layer)
-    repaint(map)
-    const mode = theme()
-    landscape(map, box, 'halo', () => !dead && mode === theme() && map.getLayer('halo'))
+    if (look === 'nature') {
+      map.removeLayer('halo')
+      map.addLayer(PEAKS)
+    } else {
+      for (const layer of PLACES) map.addLayer(layer)
+      repaint(map)
+      const mode = theme()
+      landscape(map, box, 'halo', () => !dead && look === 'relief' && mode === theme() && map.getLayer('halo'))
+    }
     if (first) {
       first = false
       view(1600)
@@ -559,12 +584,14 @@ function globe(a, pts, tint, onPick) {
     moved = true
     stop()
   })
-  const forget = onTheme(() => map.setStyle(base(), { diff: false }))
+  const restyle = () => map.setStyle(LOOKS[look].style(), { diff: false })
+  const forget = onTheme(() => look === 'relief' && restyle())
   return {
     map,
     fly,
     pin: pinAt,
     stop,
+    restyle,
     refit: () => {
       stop()
       room()
@@ -947,7 +974,7 @@ export async function show(root, id) {
     { f, names } = zonesOf(a)
   document.body.classList.toggle('mapfull', !!gps)
   const top = `<div class="wrap top"><div><small><i class="dot" style="--c:var(--${a.sport});margin-right:.4rem"></i>${day(a.day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} at ${a.startTimeLocal.slice(11, 16)}${a.locationName ? `, ${esc(a.locationName)}` : ''}</small><div class="name"><h1 tabindex="-1">${title(a)}</h1></div><p class="said" role="status" hidden></p><small>${[x.device || a.device, x.gear].filter(Boolean).map(esc).join(', ')}</small></div></div>`
-  root.innerHTML = `${gps ? '' : top}${gps ? `<div class="mapbox"><div id="map"></div><div class="over"><button class="btn go" id="fly">Fly the route</button><div class="seg" id="tint" role="group" aria-label="Colour the route by"></div></div><div class="scale" hidden></div></div><button class="btn" id="bare" aria-expanded="true">Hide stats</button>` : ''}
+  root.innerHTML = `${gps ? '' : top}${gps ? `<div class="mapbox"><div id="map"></div><div class="over"><button class="btn go" id="fly">Fly the route</button><button class="btn look" id="look" type="button"></button><div class="seg" id="tint" role="group" aria-label="Colour the route by"></div></div><div class="scale" hidden></div></div><button class="btn" id="bare" aria-expanded="true">Hide stats</button>` : ''}
 <div class="${gps ? 'panel' : 'wrap'}"${gps ? ' tabindex="0" role="region" aria-label="Activity stats"' : ''}>${gps ? top : ''}${/virtual/.test(a.type) && gps ? '<p class="muted" style="margin-top:.8rem">This was a virtual ride, so the route is where the app placed it on the map.</p>' : ''}<section class="${gps ? '' : 'block'}"><div class="big">${nums.map(([l, v]) => `<div><small>${l}</small><span class="num">${v}</span></div>`).join('')}</div><p class="did">${insight(a)}</p></section>
 ${s ? `<section class="${gps ? '' : 'block'}"><div class="head"><h2>${gps ? 'Along the way' : 'During the session'}</h2><div class="seg" id="axis" role="group" aria-label="Chart axis"><button data-v="distance" aria-pressed="${s.distance?.at(-1) > 0}">Distance</button><button data-v="time" aria-pressed="${!(s.distance?.at(-1) > 0)}">Time</button></div></div><div class="part" id="part" aria-live="polite"></div><div class="lanes"></div></section>` : `<p class="note">${MISSING[x.missing]}</p>`}
 <div class="cols"><div id="tables"></div><div>${
@@ -1120,6 +1147,20 @@ ${s ? `<section class="${gps ? '' : 'block'}"><div class="head"><h2>${gps ? 'Alo
   paint(start)
   onSeg($('#tint'), paint)
   $('#fly').onclick = () => world.fly()
+  const show = () => {
+    const b = $('#look'),
+      other = LOOKS[look === 'nature' ? 'relief' : 'nature'].name
+    b.innerHTML = LOOKS[look].icon
+    b.title = `${LOOKS[look].name} map. Switch to ${other}`
+    b.setAttribute('aria-label', b.title)
+  }
+  show()
+  $('#look').onclick = () => {
+    look = look === 'nature' ? 'relief' : 'nature'
+    localStorage.setItem(LOOK, look)
+    show()
+    world.restyle()
+  }
   $('#bare').onclick = e => {
     const b = document.body.classList.toggle('bare')
     e.target.textContent = b ? 'Show stats' : 'Hide stats'
