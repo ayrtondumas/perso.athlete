@@ -95,3 +95,41 @@ def test_sections_use_elevated_surfaces():
     assert "background: var(--tile)" in css
     assert 'class="block"' in health
     assert 'class="block"' in activity
+
+
+def test_sport_legends_use_icon_only_labels():
+    lib = (ROOT / "web" / "lib.js").read_text()
+    load = (ROOT / "web" / "load.js").read_text()
+    sky = (ROOT / "web" / "sky.js").read_text()
+    icons = (ROOT / "web" / "icons.js").read_text()
+    activity = (ROOT / "web" / "activity.js").read_text()
+    progress = (ROOT / "web" / "progress.js").read_text()
+    css = (ROOT / "web" / "sky.css").read_text()
+
+    assert 'from \'./icons.js\'' in lib
+    assert 'from \'./icons.js\'' in activity
+    assert 'from \'./icons.js\'' in progress
+    assert "aria-label=\"${esc(l)}\"" in lib
+    assert "title=\"${esc(l)}\"" in lib
+    assert 'class="sport"' in lib
+    assert "[l, `var(--${k})`, k]" in load
+    assert "[l, `var(--${k})`, k]" in sky
+    assert "ride:" in icons and "run:" in icons and "swim:" in icons
+    assert "mountain:" in icons and "other:" in icons
+    assert "const ICONS" not in activity
+    assert "const ICONS" not in progress
+    assert ".legend .sport" in css
+    assert "color: var(--c)" in css
+    assert "--ride:" in css and "--run:" in css and "--swim:" in css
+
+
+def test_my_week_cards_keep_single_line_labels_and_aligned_values():
+    load = (ROOT / "web" / "load.js").read_text()
+    css = (ROOT / "web" / "sky.css").read_text()
+
+    assert '<span>vs last week</span>' in load
+    assert ".meters.three small:first-child" in css
+    assert "white-space: nowrap" in css
+    assert ".meters.three .num" in css
+    assert ".delta span" in css
+    assert "flex-wrap: nowrap" in css.split(".delta {", 1)[1].split("}", 1)[0]
