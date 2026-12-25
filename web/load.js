@@ -24,7 +24,7 @@ const weekStats = skip => {
 }
 const delta = (now, prev, unit = '') => {
   if (now == null || prev == null) return '<small class="delta">vs last week</small>'
-  return `<small class="delta"><b>${sign(now - prev)}${unit}</b><span>vs last week</span></small>`
+  return `<small class="delta"><b>${sign(now - prev)}${unit}</b> <span>vs last week</span></small>`
 }
 const column = (d, peak) => {
   const slept = C.of(d)?.sleep?.total,

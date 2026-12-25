@@ -132,4 +132,4 @@ def test_my_week_cards_keep_single_line_labels_and_aligned_values():
     assert "white-space: nowrap" in css
     assert ".meters.three .num" in css
     assert ".delta span" in css
-    assert "flex-wrap: nowrap" in css.split(".delta {", 1)[1].split("}", 1)[0]
+    assert "display: grid" in css.split(".meters.three .delta {", 1)[1].split("}", 1)[0]

@@ -2218,12 +2218,15 @@ progress {
 }
 .delta {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.28em;
+  column-gap: 0.28em;
   margin-top: 0.3rem;
   font-size: 0.78rem;
   line-height: 1.25;
+}
+.delta b,
+.delta span {
   white-space: nowrap;
 }
 .delta b {
@@ -2282,8 +2285,9 @@ progress {
     font-size: 1.1rem;
   }
   .meters.three .delta {
-    font-size: 0.66rem;
-    gap: 0.22em;
+    display: grid;
+    gap: 0.05rem;
+    font-size: 0.68rem;
   }
   thead th {
     font-size: 0.74rem;
@@ -2293,6 +2297,13 @@ progress {
   td {
     padding-left: 0.25rem;
     padding-right: 0.25rem;
+  }
+  td:not(:first-child),
+  td b {
+    white-space: nowrap;
+  }
+  .prog table {
+    font-size: 0.92rem;
   }
 }
 .plan > .head {
