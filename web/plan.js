@@ -4,9 +4,11 @@ import { calm, clamp, decode } from './canvas.js'
 import { PATHS, PEAKS, TOWNS, countryOf, overlay } from './ground.js'
 import { $, activities, esc, hm, int, km, onSeg, route } from './lib.js'
 import { KINDS, climbs, gpx, leg, pace, places, profile, shape, timing } from './plan-data.js'
+import { DEPTH, FILL, snowDepth } from './snow.js'
 
 const DRAFT = 'plan'
 const BASE = 'map-base'
+const SNOW = 'map-snow'
 const DRAWN = ['roads', 'trail-edge', 'tracks', 'trails', 'towns', 'peaks']
 const SURFACE = {
   'Ski tour': 'var(--l-speed)',
@@ -38,6 +40,7 @@ let plan = blank(),
   flat = false,
   slopes = true,
   topo = localStorage.getItem(BASE) === 'topo',
+  snow = localStorage.getItem(SNOW) === 'on',
   onTopo = false,
   shown = null,
   view = null,
@@ -60,8 +63,11 @@ const PAGE = `<div class="mapbox"><div id="planmap"></div>
 <div class="seg" id="base" role="group" aria-label="Map background"><button data-v="satellite" aria-pressed="true">Satellite</button><button data-v="topo" aria-pressed="false">Topo</button></div>
 <div class="seg" id="follow" role="group" aria-label="How to reach the next point"><button data-v="1" aria-pressed="true">Follow paths</button><button data-v="" aria-pressed="false">Straight line</button></div>
 <button class="btn" id="slopes" aria-pressed="true" hidden>Slopes over 30°</button>
+<button class="btn" id="snow" aria-pressed="false" hidden>Snow depth</button>
 <form id="search" role="search"><input type="search" placeholder="Find a place" aria-label="Find a place" autocomplete="off"><div id="places" hidden></div></form></div>
-<p class="hint" id="hint" role="status" hidden></p></div>
+<p class="hint" id="hint" role="status" hidden></p>
+<div class="snow" id="snowkey" hidden><b>Snow depth</b><small id="snowwhen"></small><i style="background:linear-gradient(90deg,${DEPTH.map(([, c]) => c).join(',')})"></i><span><b>0</b><b>50</b><b>120</b><b>200+</b></span><small>Station readings · altitude matters</small><small>cm · <a href="https://www.meteoswiss.admin.ch" target="_blank" rel="noopener">MeteoSwiss</a>, <a href="https://www.slf.ch" target="_blank" rel="noopener">SLF</a>, <a href="https://meteofrance.com" target="_blank" rel="noopener">Météo-France</a></small></div>
+<div class="snow-card" id="snowcard" hidden></div></div>
 <button class="btn" id="bare" aria-expanded="true">Hide panel</button>
 <div class="panel plan" id="routes" tabindex="0" role="region" aria-label="Your routes"></div>
 <div class="panel plan" id="editor" tabindex="0" role="region" aria-label="Edit a route" hidden>
@@ -113,6 +119,12 @@ function world(root) {
     map.addSource('paths', PATHS)
     for (const id of ['mine', 'plan', 'part', 'wait'])
       map.addSource(id, { type: 'geojson', data: collection([]), lineMetrics: id === 'plan' })
+    map.addSource('snow', {
+      type: 'geojson',
+      data: collection([]),
+      attribution:
+        'Snow depth: <a href="https://www.meteoswiss.admin.ch">MeteoSwiss</a>, <a href="https://www.slf.ch">SLF</a>, <a href="https://meteofrance.com">Météo-France</a>',
+    })
     relief()
     map.setSky({
       'sky-color': '#24344f',
@@ -135,6 +147,53 @@ function world(root) {
       map.addSource(id, source)
       map.addLayer({ id, type: 'raster', source: id, layout: { visibility: 'none' } })
     }
+    map.addLayer({
+      id: 'snow-hit',
+      type: 'circle',
+      source: 'snow',
+      layout: { visibility: 'none' },
+      paint: { 'circle-radius': 16, 'circle-opacity': 0 },
+    })
+    map.addLayer({
+      id: 'snow',
+      type: 'circle',
+      source: 'snow',
+      layout: { visibility: 'none' },
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 5, 12, 8.5],
+        'circle-color': FILL,
+        'circle-opacity': 0.9,
+        'circle-stroke-width': ['case', ['==', ['get', 'missing'], true], 2.2, 1.6],
+        'circle-stroke-color': ['case', ['==', ['get', 'missing'], true], '#5c5363', '#0e5072'],
+      },
+    })
+    map.addLayer({
+      id: 'snow-label',
+      type: 'symbol',
+      source: 'snow',
+      minzoom: 11,
+      layout: {
+        visibility: 'none',
+        'text-field': [
+          'step',
+          ['zoom'],
+          ['get', 'label'],
+          11,
+          [
+            'concat',
+            ['get', 'label'],
+            ['case', ['!=', ['get', 'altitude'], null], ['concat', ' · ', ['to-string', ['get', 'altitude']], ' m'], ''],
+          ],
+        ],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': 11,
+        'text-offset': [0, 1.2],
+        'text-allow-overlap': true,
+        'text-ignore-placement': true,
+        'text-optional': false,
+      },
+      paint: { 'text-color': '#0e5072', 'text-halo-color': '#fff', 'text-halo-width': 1.6 },
+    })
     map.addLayer({
       ...vector,
       id: 'roads',
@@ -219,6 +278,7 @@ function world(root) {
     map.setPaintProperty('mine', 'line-width', editing ? 3 : 5)
     map.getSource('mine').setData(collection(lines))
     $('#slopes', root).hidden = !editing || plan.kind !== 'ski'
+    $('#snow', root).hidden = !editing || plan.kind !== 'ski'
     locate()
     background()
   }
@@ -249,6 +309,13 @@ function world(root) {
     show('tours', winter)
     show('steep', winter && slopes && !french)
     show('steep-france', winter && slopes && french)
+    show('snow-hit', winter && snow)
+    show('snow', winter && snow)
+    show('snow-label', winter && snow)
+    $('#snowkey', root).hidden = !(winter && snow)
+    document.body.classList.toggle('snowon', winter && snow)
+    if (winter && snow) loadSnow()
+    else hideSnow()
     for (const id of DRAWN) show(id, !onTopo)
     for (const id of ['steep', 'steep-france']) map.setPaintProperty(id, 'raster-opacity', onTopo ? 0.3 : 0.5)
     map.setPaintProperty('mine', 'line-color', onTopo ? '#7a2fb3' : '#c89be6')
@@ -263,10 +330,75 @@ function world(root) {
     e.textContent =
       topo && country === null
         ? 'The topo map covers Switzerland and France, so this is satellite'
-        : far && (topo || editing)
+        : far && (topo || editing) && !(snow && editing && plan.kind === 'ski')
           ? `Zoom in to see the ${topo ? 'topo map' : 'paths'}`
           : ''
     e.hidden = !e.textContent
+  }
+  let snowWait = null,
+    snowAt = null
+  const swiss = iso =>
+      new Date(iso).toLocaleString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Europe/Zurich',
+      }),
+    card = $('#snowcard', root)
+  function placeCard() {
+    if (!snowAt || card.hidden) return
+    const p = map.project(snowAt),
+      box = map.getContainer(),
+      over = $('.over', root),
+      top = Math.max(8, over.offsetTop + over.offsetHeight + 8),
+      left = clamp(p.x - card.offsetWidth / 2, 8, box.clientWidth - card.offsetWidth - 8),
+      above = p.y - card.offsetHeight - 16
+    card.style.left = `${left}px`
+    card.style.top = `${above >= top ? above : Math.min(p.y + 16, box.clientHeight - card.offsetHeight - 8)}px`
+  }
+  async function loadSnow() {
+    if (snowWait) return snowWait
+    snowWait = snowDepth()
+      .then(data => {
+        if (view?.world?.map !== map) return
+        map.getSource('snow').setData(data)
+        $('#snowwhen', root).textContent = data.when ? swiss(data.when) : ''
+      })
+      .catch(() => {
+        snowWait = null
+        const e = $('#hint', root)
+        e.textContent = 'The snow depth didn’t load. Try again in a moment.'
+        e.hidden = false
+      })
+    return snowWait
+  }
+  const openSnow = e => {
+    const feature = e.features?.[0]
+    if (!feature) return
+    const { name, value, altitude, at, missing } = feature.properties,
+      gone = missing === true || missing === 'true',
+      depth = gone ? 'no data' : `${int(value)} cm`
+    snowAt = feature.geometry.coordinates
+    card.hidden = false
+    card.innerHTML = `<button type="button" class="snow-close" aria-label="Close">×</button><div class="snow-note"><b>${esc(name)}</b><span>${depth}</span>${altitude ? `<small>${int(altitude)} m</small>` : ''}${at ? `<small>${esc(swiss(at))}</small>` : ''}</div>`
+    placeCard()
+  }
+  card.onclick = e => {
+    if (e.target.closest('.snow-close')) hideSnow()
+  }
+  map.on('click', 'snow-hit', openSnow)
+  map.on('click', 'snow', openSnow)
+  map.on('mouseenter', 'snow-hit', () => {
+    map.getCanvas().style.cursor = 'pointer'
+  })
+  map.on('mouseleave', 'snow-hit', () => {
+    map.getCanvas().style.cursor = editing ? 'crosshair' : ''
+  })
+  function hideSnow() {
+    snowAt = null
+    card.hidden = true
+    card.innerHTML = ''
   }
   let pins = []
   function markers() {
@@ -373,6 +505,7 @@ function world(root) {
       })
   })
   map.on('click', e => {
+    if (map.getLayer('snow-hit') && map.queryRenderedFeatures(e.point, { layers: ['snow-hit', 'snow'] }).length) return
     if (!editing) {
       const { x, y } = e.point,
         found = map.queryRenderedFeatures(
@@ -391,6 +524,7 @@ function world(root) {
       })
   })
 
+  map.on('move', placeCard)
   map.on('moveend', () => {
     background()
     locate()
@@ -419,8 +553,13 @@ function world(root) {
         coords.reduce((b, p) => b.extend(p), new LngLatBounds(coords[0], coords[0])),
         { padding: 60, maxZoom: 15, pitch: flat ? 0 : 50, duration: calm ? 0 : 900 },
       ),
+    snow: () => {
+      background()
+      if (!(editing && plan.kind === 'ski' && snow)) hideSnow()
+    },
     end: () => {
       removeEventListener('resize', room)
+      hideSnow()
       map.remove()
     },
   }
@@ -770,6 +909,7 @@ export function openMap(root, id) {
     ['#follow', follow ? '1' : ''],
   ])
     for (const b of $(id, root).children) b.setAttribute('aria-pressed', b.dataset.v === value)
+  $('#snow', root).setAttribute('aria-pressed', snow)
   $('#name', root).oninput = e => {
     plan.name = e.target.value.trim()
     plan.dirty = true
@@ -800,6 +940,12 @@ export function openMap(root, id) {
     slopes = !slopes
     e.target.setAttribute('aria-pressed', slopes)
     view.world.mine()
+  }
+  $('#snow', root).onclick = e => {
+    snow = !snow
+    localStorage.setItem(SNOW, snow ? 'on' : 'off')
+    e.target.setAttribute('aria-pressed', snow)
+    view.world.snow()
   }
   const box = $('#places', root)
   $('#search', root).onsubmit = async e => {
@@ -852,5 +998,5 @@ export function closeMap() {
   view = null
   editing = false
   onTopo = false
-  document.body.classList.remove('planning', 'topo', 'bare')
+  document.body.classList.remove('planning', 'topo', 'bare', 'snowon')
 }

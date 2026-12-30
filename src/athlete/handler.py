@@ -12,6 +12,7 @@ from athlete.oauth import Google, Strava
 from athlete.plans import Plans
 from athlete.parameters import Parameters, Vault
 from athlete.security import Signer
+from athlete.snow import Snow
 from athlete.store import DynamoStore
 from athlete.strava_data import StravaData
 from athlete.sync import Sync
@@ -35,6 +36,7 @@ _app = App(
     Sync(_store, _blobs, _garmin, GarminData(), _strava, StravaData(), time.time),
     Plans(_blobs),
     time.time,
+    Snow(clock=time.time),
 )
 
 

@@ -17,8 +17,9 @@ TYPES = {
 ASSETS = {path.name: path for path in sorted(STATIC.iterdir()) if path.suffix in TYPES}
 VERSION = hashlib.sha256(b"".join(path.read_bytes() for path in ASSETS.values())).hexdigest()[:12]
 MAP_SERVICES = (
-    "https://tiles.maps.eox.at https://wmts.geo.admin.ch https://data.geopf.fr https://s3.amazonaws.com/elevation-tiles-prod/ "
-    "https://api3.geo.admin.ch https://tiles.openfreemap.org https://valhalla1.openstreetmap.de https://photon.komoot.io"
+    "https://tiles.maps.eox.at https://wmts.geo.admin.ch https://data.geo.admin.ch https://data.geopf.fr "
+    "https://s3.amazonaws.com/elevation-tiles-prod/ https://api3.geo.admin.ch https://tiles.openfreemap.org "
+    "https://valhalla1.openstreetmap.de https://photon.komoot.io"
 )
 HEADERS = {
     "cache-control": "no-store",
