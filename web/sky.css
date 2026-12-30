@@ -1933,12 +1933,63 @@ progress {
 #range button {
   white-space: nowrap;
 }
-#slopes {
+#slopes,
+#snow {
   background: var(--glass);
 }
-#slopes[aria-pressed='true'] {
+#slopes[aria-pressed='true'],
+#snow[aria-pressed='true'] {
   background: var(--primary);
   color: #fff;
+}
+.snow {
+  position: absolute;
+  z-index: 2;
+  left: 1rem;
+  bottom: 1rem;
+  display: grid;
+  gap: 0.15rem;
+  min-width: 11.5rem;
+  max-width: min(18rem, calc(100% - 2rem));
+  padding: 0.5rem 0.8rem 0.55rem;
+  border-radius: 0.8rem;
+  background: var(--glass);
+  font-size: 0.86rem;
+}
+.snow i {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  margin: 0.2rem 0 0.1rem;
+  box-shadow: inset 0 0 0 1px #0e507244;
+}
+.snow span {
+  display: flex;
+  justify-content: space-between;
+}
+.snow small,
+.snow a {
+  color: var(--muted);
+}
+.snow a {
+  text-underline-offset: 0.15em;
+}
+.snow-pop .maplibregl-popup-content {
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.7rem;
+  background: var(--glass);
+  color: var(--text);
+  box-shadow: none;
+}
+.snow-note {
+  display: grid;
+  gap: 0.1rem;
+  font: inherit;
+  word-spacing: inherit;
+}
+.snow-note small {
+  color: var(--muted);
 }
 .plan .muted a {
   color: inherit;
@@ -2433,6 +2484,23 @@ progress {
   }
   .planning.bare .hint {
     bottom: 3.4rem;
+  }
+  .planning .snow {
+    left: 0.6rem;
+    bottom: calc(50svh + 3.4rem);
+    max-width: calc(100% - 1.2rem);
+  }
+  .planning.bare .snow {
+    bottom: 3.4rem;
+  }
+  .planning.snowon .hint {
+    bottom: calc(50svh + 9.4rem);
+  }
+  .planning.bare.snowon .hint {
+    bottom: 9.4rem;
+  }
+  .planning .hint {
+    max-width: calc(100% - 1.2rem);
   }
 }
 @media (max-width: 720px) {

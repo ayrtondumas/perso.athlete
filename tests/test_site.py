@@ -3,6 +3,17 @@ import base64
 import pytest
 
 
+def test_snow_depth_host_is_allowed(browser):
+    # given
+    path = "/login"
+
+    # when
+    policy = browser.get(path)["headers"]["content-security-policy"]
+
+    # then
+    assert "https://data.geo.admin.ch" in policy
+
+
 def test_health_is_public(browser):
     # given
     path = "/health"
