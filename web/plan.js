@@ -309,7 +309,7 @@ function world(root) {
     e.textContent =
       topo && country === null
         ? 'The topo map covers Switzerland and France, so this is satellite'
-        : far && (topo || editing)
+        : far && (topo || editing) && !(snow && editing && plan.kind === 'ski')
           ? `Zoom in to see the ${topo ? 'topo map' : 'paths'}`
           : ''
     e.hidden = !e.textContent

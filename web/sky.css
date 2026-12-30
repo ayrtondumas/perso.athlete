@@ -1944,7 +1944,7 @@ progress {
 }
 .snow {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   left: 1rem;
   bottom: 1rem;
   display: grid;
