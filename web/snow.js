@@ -5,6 +5,7 @@ const DAILY =
 const AUTO =
   'https://data.geo.admin.ch/ch.meteoschweiz.messwerte-schneehoehe-automatisch-10min/ch.meteoschweiz.messwerte-schneehoehe-automatisch-10min_en.json'
 const HOLD = 10 * 60 * 1000
+const SAME = 400
 
 // Official geo.admin colours for snow depth in centimetres.
 export const DEPTH = [
@@ -19,7 +20,12 @@ export const DEPTH = [
   [400, '#4c0010'],
 ]
 
-export const FILL = ['step', ['get', 'value'], DEPTH[0][1], ...DEPTH.slice(1).flat()]
+export const FILL = [
+  'case',
+  ['==', ['get', 'missing'], true],
+  'rgba(253,252,253,0.72)',
+  ['step', ['get', 'value'], DEPTH[0][1], ...DEPTH.slice(1).flat()],
+]
 
 // swisstopo approximate formulas, accurate to about a metre.
 export function lv95([east, north]) {
@@ -30,31 +36,58 @@ export function lv95([east, north]) {
   return [(lon * 100) / 36, (lat * 100) / 36]
 }
 
-const valid = value => {
-  const n = Number(value)
-  return Number.isFinite(n) && n >= 0 && n < 1000
+// MeteoSwiss marks a missing reading as 99999 with reference_ts "-".
+export const missing = properties => {
+  const n = Number(properties?.value),
+    at = properties?.reference_ts
+  return !Number.isFinite(n) || n < 0 || n >= 1000 || !at || at === '-'
 }
 
-function stations(collection, kind) {
-  return (collection.features || []).flatMap(feature => {
-    const p = feature.properties || {},
-      at = p.reference_ts
-    if (!valid(p.value) || !at || at === '-' || feature.geometry?.type !== 'Point') return []
-    return [
-      {
-        type: 'Feature',
-        id: feature.id,
-        geometry: { type: 'Point', coordinates: lv95(feature.geometry.coordinates) },
-        properties: {
-          name: p.station_name,
-          value: Math.round(Number(p.value)),
-          altitude: Number(p.altitude) || null,
-          at,
-          kind,
-        },
-      },
-    ]
-  })
+function station(feature, kind) {
+  if (feature.geometry?.type !== 'Point') return null
+  const p = feature.properties || {},
+    gone = missing(p),
+    altitude = Number(p.altitude)
+  return {
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: lv95(feature.geometry.coordinates) },
+    properties: {
+      name: p.station_name,
+      value: gone ? null : Math.round(Number(p.value)),
+      missing: gone,
+      altitude: Number.isFinite(altitude) ? Math.round(altitude) : null,
+      at: gone ? null : p.reference_ts,
+      kind,
+      source: 'meteoswiss',
+      label: gone ? 'no data' : `${Math.round(Number(p.value))} cm`,
+    },
+  }
+}
+
+const metres = (a, b) =>
+  Math.hypot((a[0] - b[0]) * Math.cos((((a[1] + b[1]) / 2) * Math.PI) / 180), a[1] - b[1]) * 111320
+
+const better = (next, previous) => {
+  if (!previous) return true
+  if (previous.properties.missing !== next.properties.missing) return previous.properties.missing
+  return (next.properties.at || '') > (previous.properties.at || '')
+}
+
+function merge(features) {
+  const kept = []
+  for (const feature of features) {
+    const twin = kept.findIndex(other => {
+      const close = metres(feature.geometry.coordinates, other.geometry.coordinates) < SAME,
+        height =
+          feature.properties.altitude == null ||
+          other.properties.altitude == null ||
+          Math.abs(feature.properties.altitude - other.properties.altitude) <= 60
+      return close && height
+    })
+    if (twin < 0) kept.push(feature)
+    else if (better(feature, kept[twin])) kept[twin] = feature
+  }
+  return kept
 }
 
 async function layer(url) {
@@ -68,16 +101,29 @@ let cached,
 
 export async function snowDepth() {
   if (cached && Date.now() - loaded < HOLD) return cached
-  const [daily, auto] = await Promise.all([layer(DAILY), layer(AUTO)]),
-    byId = new Map()
-  for (const feature of stations(daily, 'daily')) byId.set(feature.id, feature)
-  for (const feature of stations(auto, 'auto')) byId.set(feature.id, feature)
-  const features = [...byId.values()],
-    times = features.map(feature => feature.properties.at).sort()
+  const [daily, auto, slf] = await Promise.all([
+    layer(DAILY),
+    layer(AUTO),
+    layer('/api/snow').catch(() => ({ features: [] })),
+  ])
+  const byId = new Map()
+  for (const feature of daily.features || []) {
+    const next = station(feature, 'daily')
+    if (next) byId.set(feature.id ?? next.properties.name, next)
+  }
+  for (const feature of auto.features || []) {
+    const next = station(feature, 'auto')
+    if (!next) continue
+    const key = feature.id ?? next.properties.name,
+      previous = byId.get(key)
+    if (!previous || !next.properties.missing) byId.set(key, next)
+  }
+  const features = merge([...byId.values(), ...(slf.features || [])]),
+    times = features.map(feature => feature.properties.at).filter(Boolean).sort()
   cached = {
     type: 'FeatureCollection',
     features,
-    when: times.at(-1) || auto.creation_time || daily.creation_time,
+    when: times.at(-1) || slf.when || auto.creation_time || daily.creation_time,
     observers: daily.creation_time,
   }
   loaded = Date.now()

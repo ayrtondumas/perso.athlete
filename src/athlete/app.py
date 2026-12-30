@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 class App:
-    def __init__(self, base_url, store, signer, google, strava, garmin, sync, plans, clock):
+    def __init__(self, base_url, store, signer, google, strava, garmin, sync, plans, clock, snow=None):
         self._base_url = base_url
         self._store = store
         self._signer = signer
@@ -33,6 +33,7 @@ class App:
         self._sync = sync
         self._plans = plans
         self._clock = clock
+        self._snow = snow
         self._public = {
             ("GET", "/health"): self._health,
             ("GET", "/login"): self._login_page,
@@ -46,6 +47,7 @@ class App:
             ("GET", "/api/data"): self._data,
             ("POST", "/api/sync"): self._synchronise,
             ("POST", "/api/rename"): self._rename,
+            ("GET", "/api/snow"): self._snow_depth,
             ("GET", "/api/plans"): self._list_plans,
             ("POST", "/api/plans"): self._save_plan,
             ("POST", "/api/plans/delete"): self._delete_plan,
@@ -173,6 +175,13 @@ class App:
             today = utc
         only = "activities" if request.form.get("only") == "activities" else None
         return payload(self._sync.step(user["user_id"], today, request.form.get("force") == "1", only))
+
+    def _snow_depth(self, request, user) -> dict:
+        from athlete.snow import snow_or_empty
+
+        if not self._snow:
+            return payload({"type": "FeatureCollection", "features": [], "when": None})
+        return payload(snow_or_empty(self._snow))
 
     def _list_plans(self, request, user) -> dict:
         return payload({"plans": self._plans.all(user["user_id"])})
