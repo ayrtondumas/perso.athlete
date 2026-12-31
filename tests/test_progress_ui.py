@@ -7,24 +7,28 @@ def test_day_by_day_bars_show_sport_colored_load():
     source = (ROOT / "web" / "load.js").read_text()
     css = (ROOT / "web" / "sky.css").read_text()
 
-    assert "C.loads[d]" in source
+    assert "C.dur(a)" in source
     assert "activityTrainingLoad" in source
-    assert 'class="stack"' in source
-    assert "var(--${k})" in source
+    assert 'class="hbars"' in source
+    assert "var(--${a.sport})" in source
     assert "legend(sports)" in source
     assert "['Sleep'" not in source
     assert "orbs" not in source
     assert "slept / 36000" not in source
     assert ".orbs" not in css
-    assert ".tube .stack" in css
-    assert "flex-direction: column-reverse" in css
+    assert ".hbars" in css
+    assert "flex-direction: column" in css
+    assert "C.W" in source
+    assert "total hours" in source
 
 
 def test_progress_opens_on_my_week_without_removed_sections():
     source = (ROOT / "web" / "progress.js").read_text()
     load = (ROOT / "web" / "load.js").read_text()
 
+    assert "fitnessSection()" in source
     assert "myWeekSection()" in source
+    assert source.index("fitnessSection()") < source.index("myWeekSection()")
     assert source.index("myWeekSection()") < source.index('id="training"')
     assert "<h2>My week</h2>" in load
     assert "Activities" in load and "Training load" in load and "Readiness" in load
@@ -35,8 +39,8 @@ def test_progress_opens_on_my_week_without_removed_sections():
     assert "Limit tomorrow" not in source
     assert "Work on this" not in source
     assert "aurora" not in source
-    assert "<small>Fitness</small>" not in source
-    assert "<small>Fatigue</small>" not in source
+    assert "<small>Fitness</small>" in load
+    assert "<small>Fatigue</small>" in load
     assert "<small>Year ago</small>" not in source
 
 
@@ -45,6 +49,7 @@ def test_training_section_keeps_form_and_shared_range():
     load = (ROOT / "web" / "load.js").read_text()
     css = (ROOT / "web" / "sky.css").read_text()
     charts = (ROOT / "web" / "charts.js").read_text()
+    coach = (ROOT / "web" / "coach.js").read_text()
 
     assert 'id="training"' in source
     assert "<h2>Training</h2>" in source
@@ -62,6 +67,12 @@ def test_training_section_keeps_form_and_shared_range():
     assert "Builds fitness" in load
     assert "#range" in css
     assert "flex-wrap: nowrap" in css
+    assert "slow += (x - slow) / 42" in coach
+    assert "fast += (x - fast) / 7" in coach
+    assert "form: slow - fast" in coach
+    assert "activityTrainingLoad" in coach
+    assert 'id="fitChart"' in load
+    assert "fitChart()" in source
 
 
 def test_progress_has_cycling_and_running_subtabs():
@@ -85,14 +96,16 @@ def test_sections_use_elevated_surfaces():
 
     assert "--section:" in css
     assert "--inset:" in css
-    assert "--section: #ffffff8f" in css
-    assert "--inset: #ffffff6b" in css
-    assert "--section: #1e1528" in css
-    assert "--inset: #271b34" in css
+    assert "--section: #fdfcfdb8" in css
+    assert "--inset: #ffffff8a" in css
+    assert "--section: #130b197a" in css
+    assert "--inset: #ffffff14" in css
     assert ".prog > section" in css
     assert "background: var(--section)" in css
     assert "background: var(--inset)" in css
     assert "background: var(--tile)" in css
+    assert "backdrop-filter: blur(16px)" in css
+    assert "prefers-reduced-transparency" in css
     assert 'class="block"' in health
     assert 'class="block"' in activity
 
@@ -141,3 +154,6 @@ def test_my_week_cards_keep_single_line_labels_and_aligned_values():
     assert ".meters.three .num" in css
     assert ".delta span" in css
     assert "display: grid" in css.split(".meters.three .delta {", 1)[1].split("}", 1)[0]
+    assert ".days.weekbars .d" in css
+    assert "align-items: stretch" in css
+    assert ".days.weekbars .d.now b" in css

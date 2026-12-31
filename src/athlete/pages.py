@@ -24,6 +24,12 @@ NOTICES = {
 }
 
 
+CREDIT = (
+    '<p class="credit">Background: <a href="https://commons.wikimedia.org/wiki/File:Alps_of_Switzerland_Sunset_over_Lake_Sils_(23506913123).jpg" rel="noopener">Sunset over Lake Sils</a> by Michael Kuhn, '
+    '<a href="https://creativecommons.org/licenses/by/2.0/" rel="noopener">CC BY 2.0</a>, blurred and darkened.</p>'
+)
+
+
 def _document(title: str, content: str, user: dict | None = None) -> str:
     menu = (
         """<nav><a href="/account">Account</a><a href="/password">Password</a>
@@ -43,14 +49,10 @@ def _document(title: str, content: str, user: dict | None = None) -> str:
   <link rel="stylesheet" href="{link("app.css")}">
 </head>
 <body>
+  <div class="scene" aria-hidden="true"></div>
   <header><a class="mark" href="/"><i aria-hidden="true">t</i>Athlete</a>{menu}</header>
   <main>{content}</main>
-  <svg class="hills" viewBox="0 0 1440 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <path class="far" d="M0 320V210L210 70l130 95L560 20l230 170 170-110 220 130 260-120v230z"/>
-    <path class="snow" d="M560 20l-66 44 34 16 30-14 34 20 32-22zM210 70l-47 31 27 10 22-9 26 13 10-17z"/>
-    <path class="near" d="M0 320v-70c240-70 480-70 720-20s480 50 720-20v110z"/>
-    <path class="road" d="M0 296c240-60 480-60 720-14s480 44 720-22"/>
-  </svg>
+  {CREDIT}
 </body>
 </html>"""
 
@@ -157,7 +159,9 @@ def _screen(title: str, script: str, content: str) -> str:
   <script type="module" src="{link(script)}"></script>
 </head>
 <body>
+  <div class="scene" aria-hidden="true"></div>
   <header><a class="mark" href="/"><i aria-hidden="true">t</i>Athlete</a>{content}
+  {CREDIT}
 </body>
 </html>"""
 

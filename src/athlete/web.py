@@ -13,7 +13,10 @@ TYPES = {
     ".mjs": "text/javascript; charset=utf-8",
     ".svg": "image/svg+xml",
     ".woff2": "font/woff2",
+    ".jpg": "image/jpeg",
+    ".webp": "image/webp",
 }
+BINARY = {".woff2", ".jpg", ".webp"}
 ASSETS = {path.name: path for path in sorted(STATIC.iterdir()) if path.suffix in TYPES}
 VERSION = hashlib.sha256(b"".join(path.read_bytes() for path in ASSETS.values())).hexdigest()[:12]
 MAP_SERVICES = (
@@ -91,7 +94,7 @@ def asset(place: str) -> dict | None:
         "content-type": TYPES[path.suffix],
         "cache-control": "public, max-age=31536000, immutable" if version else "public, max-age=3600",
     }
-    if path.suffix != ".woff2":
+    if path.suffix not in BINARY:
         return compressed(gzip.compress(body, 9, mtime=0), headers)
     return {
         "statusCode": 200,
