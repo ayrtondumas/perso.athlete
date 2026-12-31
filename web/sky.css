@@ -2616,3 +2616,269 @@ progress {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+.scene {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, #130b1940, #130b1973),
+    image-set(url('./lake-narrow.webp') type('image/webp'), url('./lake-narrow.jpg') type('image/jpeg')) center / cover no-repeat;
+  pointer-events: none;
+}
+@media (min-width: 700px) {
+  .scene {
+    background:
+      linear-gradient(180deg, #130b1940, #130b1973),
+      image-set(url('./lake-wide.webp') type('image/webp'), url('./lake-wide.jpg') type('image/jpeg')) center / cover no-repeat;
+  }
+}
+[data-theme='light'] .scene {
+  background:
+    linear-gradient(180deg, #fdfcfd33, #130b1938),
+    image-set(url('./lake-narrow.webp') type('image/webp'), url('./lake-narrow.jpg') type('image/jpeg')) center / cover no-repeat;
+}
+@media (min-width: 700px) {
+  [data-theme='light'] .scene {
+    background:
+      linear-gradient(180deg, #fdfcfd33, #130b1938),
+      image-set(url('./lake-wide.webp') type('image/webp'), url('./lake-wide.jpg') type('image/jpeg')) center / cover no-repeat;
+  }
+}
+body {
+  background: transparent;
+}
+header {
+  margin: 0.75rem 0.85rem 0;
+  padding: 0.4rem 0.5rem 0.4rem 0.85rem;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+}
+nav {
+  padding: 0.15rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--glass) 70%, transparent);
+}
+nav a[aria-current] {
+  background: var(--primary);
+  color: #fff;
+}
+.credit {
+  margin: 1.4rem 1rem 1.6rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-align: center;
+}
+.credit a {
+  color: inherit;
+}
+.mapfull .scene,
+.mapfull .credit {
+  display: none;
+}
+.block,
+.prog > section,
+#tab-health .block,
+.acts .block,
+.one .block,
+.card,
+.tile,
+.next,
+.meters div,
+.d,
+.pick-btn,
+.pick-menu,
+.tools input,
+.tools select,
+.actions button,
+.actions a,
+.btn,
+.seg,
+.scrub,
+.say .next,
+#notice {
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+}
+.prog section section,
+.one .cols .block,
+.panel .block {
+  background: var(--wash-0);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.tile:hover,
+.tile.detail:hover,
+.ringed:hover,
+.block.tile.detail:hover,
+.actions button:hover,
+.actions a:hover,
+.btn:hover {
+  background: var(--wash);
+}
+.seg button[aria-pressed='true'],
+#sportTabs button[aria-pressed='true'] {
+  background: var(--primary);
+  color: #fff;
+}
+.days.weekbars {
+  align-items: stretch;
+  gap: 0.35rem;
+}
+.days.weekbars .d {
+  min-height: 0;
+  justify-items: stretch;
+  padding: 0.15rem 0.08rem 0.2rem;
+  background: transparent;
+  border: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.days.weekbars .d.now b {
+  color: var(--primary);
+}
+.hbars {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.32rem;
+  min-height: 3.3rem;
+  padding-top: 0.2rem;
+}
+.hbars i {
+  display: block;
+  height: 8px;
+  min-width: 8px;
+  max-width: 100%;
+  border-radius: 999px;
+}
+.hours {
+  display: grid;
+  gap: 0.1rem;
+  margin: 0.2rem 0 0.9rem;
+}
+.hours b {
+  font-size: 1.45rem;
+  letter-spacing: -0.03em;
+}
+.fitnow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 0.4rem 0 0.7rem;
+}
+.fitnow div {
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.9rem;
+  background: var(--wash-0);
+}
+.fitnow small {
+  display: block;
+}
+.fitnow .num {
+  font-size: 1.35rem;
+}
+#fitChart {
+  min-height: 168px;
+}
+.say,
+.side {
+  padding: 0.9rem 1rem;
+  border-radius: 1.2rem;
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+}
+.mapbox .seg,
+.mapbox .btn,
+.scale,
+.snow,
+.snow-card,
+.hint,
+#search input,
+#places,
+.mapfull header,
+#bare,
+.look {
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+  border: 1px solid var(--glass-edge);
+}
+.mapbox,
+#map,
+#planmap,
+.mapbox canvas {
+  filter: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-theme='dark'] body {
+  --glass: #130b197a;
+  --glass-edge: #ffffff2e;
+  --section: #130b197a;
+  --inset: #ffffff14;
+}
+[data-theme='light'] body {
+  --glass: #fdfcfdb8;
+  --glass-edge: #ffffffb8;
+  --section: #fdfcfdb8;
+  --inset: #ffffff8a;
+}
+@media (max-width: 860px) {
+  header {
+    margin: 0.55rem 0.65rem 0;
+    border-radius: 1.3rem;
+  }
+  .days.weekbars {
+    gap: 0.22rem;
+  }
+  .days.weekbars .d {
+    min-height: 0;
+    padding: 0.1rem 0.04rem 0.15rem;
+  }
+  .hbars i {
+    height: 7px;
+  }
+  .say,
+  .side {
+    margin-left: 0;
+    margin-right: 0;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .scene {
+    filter: none;
+  }
+  header,
+  .block,
+  .prog > section,
+  #tab-health .block,
+  .acts .block,
+  .one .block,
+  .card,
+  .tile,
+  .next,
+  .meters div,
+  .d,
+  .say,
+  .side,
+  .panel,
+  .mapfull .panel,
+  .mapfull:not(.planning) .panel,
+  nav,
+  .seg,
+  .btn,
+  .actions button,
+  .actions a {
+    background: var(--page);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

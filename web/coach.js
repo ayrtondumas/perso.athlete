@@ -20,6 +20,23 @@ for (let d = activities.at(-1)?.day ?? today; d <= today; d = plus(d, 1)) {
   f += ((loads[d] || 0) - f) / 42
   fit.push({ d, v: f })
 }
+const form = []
+{
+  let slow = 0,
+    fast = 0
+  for (const { d } of fit) {
+    const x = loads[d] || 0
+    slow += (x - slow) / 42
+    fast += (x - fast) / 7
+    form.push({
+      d,
+      fitness: slow,
+      fatigue: fast,
+      form: slow - fast,
+      share: slow > 5 ? ((slow - fast) / slow) * 100 : 0,
+    })
+  }
+}
 const fitNow = fit.at(-1).v,
   recent = fit.slice(-182),
   peak = recent.reduce((a, b) => (b.v > a.v ? b : a)),
@@ -194,6 +211,7 @@ export {
   plural,
   loads,
   fit,
+  form,
   fitNow,
   recent,
   peak,

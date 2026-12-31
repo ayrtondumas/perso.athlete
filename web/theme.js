@@ -1,6 +1,7 @@
 const PAINT = {
   dark: {
     page: '#130b19',
+    glass: 'rgba(19,11,25,.55)',
     text: '#f6effa',
     muted: '#b9a9c6',
     rgb: '246,239,250',
@@ -22,6 +23,7 @@ const PAINT = {
   },
   light: {
     page: '#f5eff9',
+    glass: 'rgba(253,252,253,.72)',
     text: '#130b19',
     muted: '#5c5363',
     rgb: '66,38,92',

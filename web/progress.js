@@ -1,7 +1,7 @@
 import { $, $$, activities, at, avg, chart, data, day, days, ftpOn, hm, int, km, last, onSeg, tried } from './lib.js'
 import * as C from './coach.js'
 import { bars, line as lineChart } from './charts.js'
-import { loadChart, myWeekSection, trainingLoad } from './load.js'
+import { fitChart, fitnessSection, loadChart, myWeekSection, trainingLoad } from './load.js'
 import { clamp, point, stage } from './canvas.js'
 import { paint } from './theme.js'
 import { POWER, zoneText } from './zones.js'
@@ -12,17 +12,7 @@ const tau = Math.PI * 2,
   sign = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v))}`
 const span = s => (s < 60 ? `${s} s` : s < 3600 ? `${s / 60} min` : '1 h')
 
-const line = []
-{
-  let slow = 0,
-    fast = 0
-  for (const { d } of C.fit) {
-    const x = C.loads[d] || 0
-    slow += (x - slow) / 42
-    fast += (x - fast) / 7
-    line.push({ d, fit: slow, tired: fast, share: slow > 5 ? ((slow - fast) / slow) * 100 : 0 })
-  }
-}
+const line = C.form.map(r => ({ d: r.d, fit: r.fitness, tired: r.fatigue, share: r.share }))
 const BANDS = [
   [25, 999, 'Losing fitness', 'You’re very rested, but fitness is slipping away.', 'var(--l-altitude)'],
   [5, 25, 'Fresh', 'Rested. A good moment for a race or a hard test.', 'var(--l-speed)'],
@@ -136,7 +126,7 @@ const zoneBar = ftp =>
   }).join('')}</div>`
 
 export function progress(root) {
-  root.innerHTML = `${myWeekSection()}
+  root.innerHTML = `${fitnessSection()}${myWeekSection()}
 <section id="training"><div class="head"><h2>Training</h2><div class="seg" id="range" role="group" aria-label="Period"><button data-v="28" aria-pressed="true">4w</button><button data-v="91" aria-pressed="false">3 months</button><button data-v="365" aria-pressed="false">1 year</button></div></div>
 ${trainingLoad()}
 <h3 class="gap">Training form</h3>
@@ -200,6 +190,7 @@ ${!runs.length ? '<p class="muted">No runs recorded yet.</p>' : ''}
     }
   }
   setRange(28)
+  fitChart()
   const strip = $('#strip')
   strip.onpointermove = p => {
     over = pick(point(strip, p)[0], strip.clientWidth)

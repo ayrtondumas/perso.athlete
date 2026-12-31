@@ -39,7 +39,7 @@ def test_forms_from_other_sites_are_refused(signed_in, store, path, origin):
     assert store.items == {}
 
 
-@pytest.mark.parametrize("name", ["app.css", "favicon.svg", "mingzat-latin-400.woff2"])
+@pytest.mark.parametrize("name", ["app.css", "favicon.svg", "mingzat-latin-400.woff2", "lake-wide.webp", "lake-narrow.jpg"])
 def test_assets_are_served(browser, name):
     # given
     path = f"/static/{name}"

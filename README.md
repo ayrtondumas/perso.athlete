@@ -39,3 +39,5 @@ uv run pytest -q
 ```
 
 Pull requests run the tests. A merge to `main` deploys `infra/` with OpenTofu, using a short-lived AWS role. The domain, API, data bucket and deploy role live in `perso.infra`.
+
+The blurred background is [Sunset over Lake Sils](https://commons.wikimedia.org/wiki/File:Alps_of_Switzerland_Sunset_over_Lake_Sils_(23506913123).jpg) by Michael Kuhn, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). Fitness is a 42-day EWMA of daily Garmin `activityTrainingLoad` (with the site’s existing estimates when heart rate is missing). Fatigue is a 7-day EWMA of the same load. Form is fitness minus fatigue.

@@ -144,7 +144,7 @@ const orbs = {},
         g.addColorStop(1, col + '00')
         x.fillStyle = g
         x.fillRect(0, 0, 160, 160)
-        x.fillStyle = paint.page
+        x.fillStyle = paint.glass
         x.beginPath()
         x.arc(80, 80, 43, 0, tau)
         x.fill()
@@ -197,9 +197,12 @@ stage(T, (c, w, h, t, dt) => {
     c.moveTo(cx + Math.cos(a) * A, cy + Math.sin(a) * A)
     c.lineTo(cx + Math.cos(a) * B, cy + Math.sin(a) * B)
     c.stroke()
-    c.fillStyle = paint.muted
+    c.fillStyle = paint.text
     c.font = '13px Mingzat'
+    c.shadowColor = paint.glass
+    c.shadowBlur = 8
     c.fillText(String(k * 3).padStart(2, '0'), cx + Math.cos(a) * (B + 18), cy + Math.sin(a) * (B + 18))
+    c.shadowBlur = 0
   }
   const arc = (i, h0, len, col, lw, al, dash) => {
     const r = R(i)
@@ -312,7 +315,7 @@ stage(T, (c, w, h, t, dt) => {
             .map(ang)
             .find(q => !planets.some(p => Math.hypot(p.x - cx - Math.cos(q) * r, p.y - cy - Math.sin(q) * r) < p.r + 18)) ??
           ang(21)
-      c.fillStyle = paint.page
+      c.fillStyle = paint.glass
       c.fillRect(cx + Math.cos(a) * r - 14, cy + Math.sin(a) * r - 8, 28, 16)
       c.fillStyle = paint.muted
       c.fillText(day(days[i].d, { weekday: 'short' }), cx + Math.cos(a) * r, cy + Math.sin(a) * r)

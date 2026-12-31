@@ -4,8 +4,10 @@
 :root { --text: #130b19; --background: #fdfcfd; --primary: #8c58b6; --secondary: #d7a3d6; --accent: #c275b7; --muted: #5c5363; --line: #e6dcea; --sky: #d2eef0; }
 
 * { box-sizing: border-box; margin: 0; }
-body { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; background: var(--sky); color: var(--text); font: 1rem/1.5 "Mingzat", ui-sans-serif, system-ui, sans-serif; word-spacing: -0.18em; -webkit-font-smoothing: antialiased; }
-header { display: flex; align-items: center; justify-content: space-between; padding: 1.5rem 2rem; }
+body { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; background: transparent; color: var(--text); font: 1rem/1.5 "Mingzat", ui-sans-serif, system-ui, sans-serif; word-spacing: -0.18em; -webkit-font-smoothing: antialiased; }
+.scene { position: fixed; inset: 0; z-index: -1; background: linear-gradient(180deg, #fdfcfd33, #130b1938), image-set(url("/static/lake-narrow.webp") type("image/webp"), url("/static/lake-narrow.jpg") type("image/jpeg")) center / cover no-repeat; pointer-events: none; }
+@media (min-width: 700px) { .scene { background: linear-gradient(180deg, #fdfcfd33, #130b1938), image-set(url("/static/lake-wide.webp") type("image/webp"), url("/static/lake-wide.jpg") type("image/jpeg")) center / cover no-repeat; } }
+header { display: flex; align-items: center; justify-content: space-between; margin: 0.75rem 0.85rem 0; padding: 0.7rem 1.1rem; border-radius: 999px; background: #fdfcfdb8; border: 1px solid #ffffffb8; -webkit-backdrop-filter: blur(18px) saturate(1.25); backdrop-filter: blur(18px) saturate(1.25); }
 nav { display: flex; align-items: center; gap: 1.2rem; }
 nav a, .link { color: inherit; font: inherit; word-spacing: inherit; background: none; border: 0; padding: 0.4rem 0; text-decoration: none; cursor: pointer; }
 nav a:hover, .link:hover { text-decoration: underline; text-underline-offset: 0.25em; }
@@ -20,7 +22,9 @@ h2 { font-size: 1.6rem; }
 
 .split { display: grid; grid-template-columns: 1fr minmax(0, 24rem); gap: 3rem; align-items: center; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1.2rem; }
-.card { background: var(--background); border-radius: 1.25rem; padding: 1.6rem; }
+.card { background: #fdfcfdb8; border: 1px solid #ffffffb8; border-radius: 1.25rem; padding: 1.6rem; -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
+.credit { margin: 1.4rem 1rem 1.6rem; font-size: 0.78rem; color: var(--muted); text-align: center; }
+.credit a { color: inherit; }
 .cards .card { display: flex; flex-direction: column; align-items: flex-start; gap: 0.9rem; }
 .cards .btn { margin-top: auto; }
 .narrow { max-width: 26rem; }
@@ -46,8 +50,19 @@ input { display: block; width: 100%; margin-top: 0.3rem; padding: 0.65rem 0.9rem
 .alert { margin-bottom: 1.2rem; padding: 0.7rem 1rem; border-radius: 0.8rem; background: #f3e6f6; }
 .card p.alert { color: var(--text); }
 
-.hills { display: block; flex: none; width: 100%; height: max(22.3vw, 200px); margin-top: auto; }
-.far { fill: var(--primary); } .snow { fill: #fff; } .near { fill: #b98ad3; } .road { fill: none; stroke: #4c3560; stroke-width: 26; }
+@media (prefers-color-scheme: dark) {
+  :root { --text: #f6effa; --background: #22172e; --muted: #d3c6de; --line: #3a2a48; }
+  body { color: var(--text); }
+  .scene { background: linear-gradient(180deg, #130b1940, #130b1973), image-set(url("/static/lake-narrow.webp") type("image/webp"), url("/static/lake-narrow.jpg") type("image/jpeg")) center / cover no-repeat; }
+  header, .card { background: #130b197a; border-color: #ffffff2e; }
+  input { background: #22172e; color: var(--text); }
+}
+@media (min-width: 700px) and (prefers-color-scheme: dark) {
+  .scene { background: linear-gradient(180deg, #130b1940, #130b1973), image-set(url("/static/lake-wide.webp") type("image/webp"), url("/static/lake-wide.jpg") type("image/jpeg")) center / cover no-repeat; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  header, .card { background: var(--background); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 
 @media (max-width: 760px) {
   header { padding: 1.1rem 1.25rem; }
