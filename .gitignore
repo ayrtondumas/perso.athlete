@@ -10,6 +10,7 @@ __pycache__/
 .DS_Store
 node_modules/
 src/athlete/static/sky.js
+src/athlete/static/guest.js
 src/athlete/static/sky.css
 src/athlete/static/loading.js
 src/athlete/static/theme-start.js

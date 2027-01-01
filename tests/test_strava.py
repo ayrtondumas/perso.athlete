@@ -85,7 +85,7 @@ def test_disconnecting_handles_strava_errors(connected, store, post, status, kep
     assert (store.get(*KEY) is not None) is kept
 
 
-@pytest.mark.parametrize("path", ["/strava/connect", "/strava/callback", "/password", "/"])
+@pytest.mark.parametrize("path", ["/strava/connect", "/strava/callback", "/password", "/account"])
 def test_private_pages_need_a_session(browser, path):
     # given
     browser.cookies.clear()

@@ -15,6 +15,8 @@ SESSION_SECONDS = 7 * 24 * 3600
 OAUTH_SECONDS = 600
 LOGIN_WINDOW_SECONDS = 900
 LOGIN_ATTEMPTS = 10
+SNOW_WINDOW_SECONDS = 600
+SNOW_ATTEMPTS = 40
 PASSWORD_LENGTH = range(12, 129)
 EMAIL_LENGTH = 254
 NAME_LENGTH = 255
@@ -36,18 +38,18 @@ class App:
         self._snow = snow
         self._public = {
             ("GET", "/health"): self._health,
+            ("GET", "/"): self._home,
             ("GET", "/login"): self._login_page,
             ("POST", "/login"): self._login,
             ("GET", "/auth/google"): self._google_start,
             ("GET", "/auth/google/callback"): self._google_callback,
+            ("GET", "/api/snow"): self._snow_depth,
         }
         self._private = {
-            ("GET", "/"): self._home,
             ("GET", "/account"): self._account,
             ("GET", "/api/data"): self._data,
             ("POST", "/api/sync"): self._synchronise,
             ("POST", "/api/rename"): self._rename,
-            ("GET", "/api/snow"): self._snow_depth,
             ("GET", "/api/plans"): self._list_plans,
             ("POST", "/api/plans"): self._save_plan,
             ("POST", "/api/plans/delete"): self._delete_plan,
@@ -150,7 +152,10 @@ class App:
     def _connections(self, user) -> tuple[dict | None, dict | None]:
         return tuple(self._store.get(f"USER#{user['user_id']}", name) for name in ("STRAVA", "GARMIN"))
 
-    def _home(self, request, user) -> dict:
+    def _home(self, request) -> dict:
+        user = self._user(request)
+        if not user:
+            return page(pages.guest())
         if self._sync.ready(user["user_id"]):
             strava, _ = self._connections(user)
             return page(pages.app(bool(strava and strava.get("can_edit"))))
@@ -176,12 +181,21 @@ class App:
         only = "activities" if request.form.get("only") == "activities" else None
         return payload(self._sync.step(user["user_id"], today, request.form.get("force") == "1", only))
 
-    def _snow_depth(self, request, user) -> dict:
+    def _snow_depth(self, request) -> dict:
         from athlete.snow import snow_or_empty
 
-        if not self._snow:
-            return payload({"type": "FeatureCollection", "features": [], "when": None})
-        return payload(snow_or_empty(self._snow))
+        window = int(self._clock()) // SNOW_WINDOW_SECONDS
+        ttl = (window + 2) * SNOW_WINDOW_SECONDS
+        if self._store.increment(f"SNOW#{request.source_ip}", f"WINDOW#{window}", ttl) > SNOW_ATTEMPTS:
+            return payload({"error": "later"}, 429)
+        body = (
+            {"type": "FeatureCollection", "features": [], "when": None}
+            if not self._snow
+            else snow_or_empty(self._snow)
+        )
+        response = payload(body)
+        response["headers"] = {**response["headers"], "cache-control": "public, max-age=300"}
+        return response
 
     def _list_plans(self, request, user) -> dict:
         return payload({"plans": self._plans.all(user["user_id"])})

@@ -1,6 +1,8 @@
 import { ICONS } from './icons.js'
 
 async function load() {
+  if (document.documentElement.hasAttribute('data-guest'))
+    return { days: [], activities: [], today: new Date().toISOString().slice(0, 10), power: [], zones: [] }
   const answer = await fetch('/api/data')
   if (answer.status === 401) location.assign('/login')
   if (!answer.ok) throw new Error(`No data: ${answer.status}`)

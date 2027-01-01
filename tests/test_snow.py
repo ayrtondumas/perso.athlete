@@ -70,7 +70,7 @@ def test_french_nivo_snow_converts_metres_and_hides_stale_or_missing(clock):
     assert by_name["CHAMONIX-OBS"]["value"] == 8 and by_name["CHAMONIX-OBS"]["missing"] is False
 
 
-def test_snow_api_requires_sign_in_and_returns_slf_stations(
+def test_snow_api_is_public_and_returns_slf_stations(
     store, signer, post, parameters, clock, garmin, strava, sync, blobs
 ):
     # given
@@ -92,13 +92,14 @@ def test_snow_api_requires_sign_in_and_returns_slf_stations(
     user.cookies["__Host-athlete_session"] = signer.sign("session", OWNER, SESSION_SECONDS)
 
     # when
-    denied = guest.get("/api/snow")
-    allowed = user.get("/api/snow")
-    body = json.loads(allowed["body"])
+    anonymous = guest.get("/api/snow")
+    signed = user.get("/api/snow")
+    body = json.loads(anonymous["body"])
 
     # then
-    assert denied["statusCode"] == 401
-    assert allowed["statusCode"] == 200
+    assert anonymous["statusCode"] == 200
+    assert signed["statusCode"] == 200
+    assert json.loads(signed["body"])["features"]
     names = {feature["properties"]["name"] for feature in body["features"]}
     assert "Fochsen" in names and "LA FLEGERE" in names
     assert next(feature["properties"]["value"] for feature in body["features"] if feature["properties"]["name"] == "LA FLEGERE") == 100

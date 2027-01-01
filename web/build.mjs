@@ -3,7 +3,7 @@ import { build } from 'esbuild'
 
 const out = 'src/athlete/static'
 await build({
-  entryPoints: ['web/sky.js', 'web/loading.js', 'web/theme-start.js', 'web/sky.css'],
+  entryPoints: ['web/sky.js', 'web/guest.js', 'web/loading.js', 'web/theme-start.js', 'web/sky.css'],
   outdir: out,
   bundle: true,
   minify: true,

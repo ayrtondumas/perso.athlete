@@ -81,6 +81,7 @@ def login(error: str | None = None, email: str = "") -> str:
           <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
           <button class="btn ghost wide">Sign in</button>
         </form>
+        <p class="after"><a href="/">Open the map without signing in</a></p>
       </section>
     </div>""",
     )
@@ -145,9 +146,9 @@ def account(user: dict, strava: dict | None, garmin: dict | None, problems: dict
     )
 
 
-def _screen(title: str, script: str, content: str) -> str:
+def _screen(title: str, script: str, content: str, guest: bool = False) -> str:
     return f"""<!DOCTYPE html>
-<html lang="en">
+<html lang="en"{" data-guest" if guest else ""}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -158,7 +159,7 @@ def _screen(title: str, script: str, content: str) -> str:
   <script src="{link("theme-start.js")}"></script>
   <script type="module" src="{link(script)}"></script>
 </head>
-<body>
+<body{" class=\"guest\"" if guest else ""}>
   <div class="scene" aria-hidden="true"></div>
   <header><a class="mark" href="/"><i aria-hidden="true">t</i>Athlete</a>{content}
   {CREDIT}
@@ -175,6 +176,17 @@ def app(can_rename: bool = False) -> str:
       <button id="theme" class="icon" type="button"></button><a href="/account">Account</a></div></header>
   <div id="notice" role="status" hidden></div>
   <main class="full" id="app"{" data-rename" if can_rename else ""}><noscript><p class="wait">Athlete needs JavaScript to draw your data.</p></noscript></main>""",
+    )
+
+
+def guest() -> str:
+    return _screen(
+        "Map, Athlete",
+        "guest.js",
+        """<nav></nav>
+    <div class="actions"><button id="theme" class="icon" type="button"></button><a href="/login">Sign in</a></div></header>
+  <main class="full" id="app"><noscript><p class="wait">The map needs JavaScript.</p></noscript></main>""",
+        guest=True,
     )
 
 
