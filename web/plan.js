@@ -9,6 +9,10 @@ import { DEPTH, FILL, snowDepth } from './snow.js'
 const DRAFT = 'plan'
 const BASE = 'map-base'
 const SNOW = 'map-snow'
+const LOCAL = 'athlete-plans'
+const MOST_LOCAL = 200
+const GUEST = document.documentElement.hasAttribute('data-guest')
+const SAVE_HINT = 'Saved on this device. <a href="/login">Sign in</a> to sync across devices.'
 const DRAWN = ['roads', 'trail-edge', 'tracks', 'trails', 'towns', 'peaks']
 const SURFACE = {
   'Ski tour': 'var(--l-speed)',
@@ -78,7 +82,8 @@ const PAGE = `<div class="mapbox"><div id="planmap"></div>
   .join('')}</div>
 <div class="tools"><button class="btn" data-do="undo">Undo</button><button class="btn" data-do="redo">Redo</button><button class="btn" data-do="loop">Back to start</button><button class="btn" data-do="return">Out and back</button><button class="btn" data-do="reverse">Reverse</button><button class="btn" data-do="clear">Clear</button></div>
 <div id="stats"></div>
-<div class="tools end"><button class="btn go" data-do="save">Save route</button><button class="btn" data-do="gpx">Download GPX</button></div></div>`
+<div class="tools end"><button class="btn go" data-do="save">Save route</button><button class="btn" data-do="gpx">Download GPX</button></div>
+<p class="local-save" id="local-save" hidden>${SAVE_HINT}</p></div>`
 
 function start() {
   const recent = activities.find(a => a.line)
@@ -729,11 +734,30 @@ function sheet() {
 const row = p =>
   `<div class="route-row"><a href="#map/${esc(p.id)}" data-row="${esc(p.id)}"><span class="pic">${route({ line: lineOf(p), sport: KINDS[p.kind].sport }, 92, 60, 6)}</span><span><b>${esc(p.name)}</b><small>${KINDS[p.kind].label}, ${km(p.distance)}, ${int(p.up)} m up</small></span></a><button data-delete="${esc(p.id)}" aria-label="Delete ${esc(p.name)}">Delete</button></div>`
 
+const readLocal = () => {
+  try {
+    const plans = JSON.parse(localStorage.getItem(LOCAL) || '[]')
+    return Array.isArray(plans) ? plans.filter(item => item && KINDS[item.kind] && item.id) : []
+  } catch {
+    localStorage.removeItem(LOCAL)
+    return []
+  }
+}
+const writeLocal = plans => {
+  const kept = plans.slice(0, MOST_LOCAL)
+  localStorage.setItem(LOCAL, JSON.stringify(kept))
+  saved = kept
+}
+
 function listing(text = '') {
   if (!view) return
-  const draft = plan.dirty && plan.points.length
+  const draft = plan.dirty && plan.points.length,
+    local = readLocal(),
+    offer = !GUEST && local.length && sessionStorage.getItem('keep-local') !== '1'
   $('#routes', view.root).innerHTML =
     `<div class="head"><h1>Your routes</h1><button class="btn go" data-do="new">+ New route</button></div>
+${GUEST ? `<p class="local-save">${SAVE_HINT}</p>` : ''}
+${offer ? `<p class="note">You have ${local.length} ${local.length === 1 ? 'route' : 'routes'} saved on this device. <button class="btn" data-do="import">Import into your account</button> <button class="btn" data-do="keep-local">Not now</button></p>` : ''}
 ${text ? `<p class="note warn">${text}</p>` : ''}${draft ? `<p class="note">You have ${plan.id ? `unsaved changes to ${esc(plan.name)}` : 'an unsaved route'}. <a href="#map/${plan.id || 'new'}">Continue</a></p>` : ''}
 ${saved.length ? saved.map(row).join('') : loading ? '<p class="muted">Loading your routes</p>' : text ? '' : '<p class="muted">No saved routes yet. Press + New route to draw your first one.</p>'}`
 }
@@ -782,6 +806,24 @@ function everything() {
 }
 
 async function send(path, fields) {
+  if (GUEST) {
+    if (path === '/api/plans' && !fields) {
+      saved = readLocal()
+      return
+    }
+    if (path === '/api/plans' && fields?.plan) {
+      const next = JSON.parse(fields.plan),
+        others = readLocal().filter(item => item.id !== next.id)
+      if (others.length >= MOST_LOCAL) throw new Error('Delete a saved route first')
+      writeLocal([next, ...others])
+      return
+    }
+    if (path === '/api/plans/delete') {
+      writeLocal(readLocal().filter(item => item.id !== fields.id))
+      return
+    }
+    throw new Error('Saving failed')
+  }
   const answer = await fetch(path, fields && { method: 'POST', body: new URLSearchParams(fields) })
   if (answer.status === 401) location.assign('/login')
   if (!answer.ok) throw new Error(`Saving failed: ${answer.status}`)
@@ -829,6 +871,25 @@ const ACTIONS = {
     remember()
     location.hash = 'map/new'
   },
+  import: async () => {
+    const local = readLocal()
+    try {
+      for (const item of local) {
+        if (saved.some(route => route.id === item.id)) continue
+        await send('/api/plans', { plan: JSON.stringify(item) })
+      }
+      localStorage.removeItem(LOCAL)
+      listing()
+      view?.world.mine()
+      everything()
+    } catch {
+      listing('Some routes couldn’t be imported. Try again in a moment.')
+    }
+  },
+  'keep-local': () => {
+    sessionStorage.setItem('keep-local', '1')
+    listing()
+  },
   gpx: () => {
     const name = plan.name || 'Route',
       link = document.createElement('a')
@@ -846,7 +907,10 @@ const ACTIONS = {
     try {
       await send('/api/plans', {
         plan: JSON.stringify({
-          ...plan,
+          id: plan.id,
+          name: plan.name,
+          kind: plan.kind,
+          points: plan.points,
           distance: Math.round(shown.distance.at(-1)),
           up: Math.round(shown.up),
           line: shape(shown.coords),
@@ -856,7 +920,7 @@ const ACTIONS = {
       remember()
       sheet()
       history.replaceState(null, '', `#map/${plan.id}`)
-      say('Saved')
+      say(GUEST ? 'Saved on this device' : 'Saved')
     } catch {
       if (fresh) plan.id = null
       say('It couldn’t be saved. Your route is kept in this browser, so try again.')
@@ -870,6 +934,7 @@ export function openMap(root, id) {
   if (view) return enter(id)
   restore()
   root.innerHTML = PAGE
+  if (GUEST) $('#local-save', root).hidden = false
   view = { root, plot: null, world: null }
   try {
     view.world = world(root)
@@ -998,5 +1063,5 @@ export function closeMap() {
   view = null
   editing = false
   onTopo = false
-  document.body.classList.remove('planning', 'topo', 'bare', 'snowon')
+  document.body.classList.remove('mapfull', 'planning', 'topo', 'bare', 'snowon')
 }

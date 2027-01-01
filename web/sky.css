@@ -2876,9 +2876,49 @@ nav a[aria-current] {
   .seg,
   .btn,
   .actions button,
-  .actions a {
+  .actions a,
+  .gate {
     background: var(--page);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+}
+.gate {
+  width: min(28rem, calc(100% - 2rem));
+  margin: 16vh auto 0;
+  padding: 1.5rem 1.4rem 1.6rem;
+  border-radius: 1.4rem;
+  background: var(--sheet);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  display: grid;
+  gap: 0.9rem;
+}
+.gate h1 {
+  font-size: clamp(1.8rem, 6vw, 2.4rem);
+}
+.gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.gate .btn.go {
+  background: var(--text);
+  color: var(--background);
+  font-weight: 700;
+}
+.local-save {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.local-save a {
+  color: inherit;
+  font-weight: 700;
+  text-underline-offset: 0.2em;
+}
+@media (max-width: 860px) {
+  .gate {
+    margin-top: 12vh;
   }
 }

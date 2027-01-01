@@ -130,10 +130,10 @@ class Browser:
         self._app = app
         self.cookies = {}
 
-    def request(self, method, path, form=None, origin=BASE_URL, **query):
+    def request(self, method, path, form=None, origin=BASE_URL, ip="203.0.113.10", **query):
         response = self._app.handle(
             {
-                "requestContext": {"http": {"method": method, "path": path}},
+                "requestContext": {"http": {"method": method, "path": path, "sourceIp": ip}},
                 "headers": {"Origin": origin} if method == "POST" and origin else {},
                 "cookies": [f"{name}={value}" for name, value in self.cookies.items()],
                 "rawQueryString": urlencode(query),

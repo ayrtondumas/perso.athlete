@@ -1,8 +1,9 @@
 # perso.athlete
 
-Health and fitness tracker on `athlete.tonton.company`. It combines Garmin and Strava into three pages: today's advice, long-term progress, and every activity with a 3D map.
+Health and fitness tracker on `athlete.tonton.company`. It combines Garmin and Strava into three pages: today's advice, long-term progress, and every activity with a 3D map. The Map tab is public: anyone can plan a route without signing in.
 
 - Anyone can sign in with Google. Each account only sees its own data.
+- Without an account, planned routes stay in that browser. Sign in to save them on the account and use them on another device.
 - To also use an email and password, sign in with Google once, then set one from the `Password` page.
 - Strava is connected with OAuth2. The `activity:write` scope is optional and only used by `POST /api/rename`, when someone edits an activity's name. Tokens stay in DynamoDB and never reach the browser.
 - Garmin Connect uses each person's own Personal API key, pasted on the account page. Garmin checks it, then it is saved under `/athlete/users/<user id>/garmin` in SSM and never reaches the browser again.
@@ -15,7 +16,7 @@ Health and fitness tracker on `athlete.tonton.company`. It combines Garmin and S
 - Everything is stored per person in the private bucket `athlete-data-<account id>`. Details of an activity are fetched when it is opened and expire after 7 days. Disconnecting an account deletes what it shared.
 - Strava allows 100 reads per 15 minutes for the whole application, so the power history stops early and resumes at a later refresh.
 - Activity maps have two looks: Relief, drawn as contour lines from AWS terrain data, and Nature, with images from swisstopo, IGN and EOX. Roads, places and peak names come from OpenFreeMap. The Map tab uses the same images. They see the area viewed, never the route.
-- The Map tab also uses OpenFreeMap for the paths, Valhalla (run by FOSSGIS) to follow them, swisstopo in Switzerland and IGN in France for the topographic map and slopes over 30°, swisstopo for ski tours, and Photon to find places. Ski touring can also show current snow depth from MeteoSwiss stations on geo.admin.ch, SLF IMIS and study-plot stations, and Météo-France mountain stations. The SLF and Météo-France readings are fetched by the site, because those sources are not available as browser map tiles. Valhalla and swisstopo receive the points of the route being planned, and Photon the text searched for. Saved routes stay in the private bucket.
+- The Map tab also uses OpenFreeMap for the paths, Valhalla (run by FOSSGIS) to follow them, swisstopo in Switzerland and IGN in France for the topographic map and slopes over 30°, swisstopo for ski tours, and Photon to find places. Ski touring can also show current snow depth from MeteoSwiss stations on geo.admin.ch, SLF IMIS and study-plot stations, and Météo-France mountain stations. The SLF and Météo-France readings are fetched by the site, because those sources are not available as browser map tiles. That snow endpoint is public, cached for a few minutes, and limited per address. Valhalla and swisstopo receive the points of the route being planned, and Photon the text searched for. Signed-in routes stay in the private bucket. Unsigned routes stay in the browser.
 
 ## Setup
 

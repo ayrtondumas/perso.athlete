@@ -41,6 +41,7 @@ class Request:
         http = event["requestContext"]["http"]
         self.method = http["method"]
         self.path = http["path"]
+        self.source_ip = http.get("sourceIp") or "unknown"
         self.headers = {key.lower(): value for key, value in (event.get("headers") or {}).items()}
         self.cookies = dict(item.split("=", 1) for item in event.get("cookies") or [] if "=" in item)
         self.query = dict(parse_qsl(event.get("rawQueryString") or ""))

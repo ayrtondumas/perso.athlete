@@ -49,7 +49,7 @@ def test_google_sign_in_refuses_bad_identities(browser, google_answer, claims):
 
     # then
     assert response["headers"]["location"] == "/login?error=google"
-    assert browser.get("/")["headers"]["location"] == "/login"
+    assert browser.get("/account")["headers"]["location"] == "/login"
 
 
 def test_google_sign_in_refuses_a_foreign_state(browser, google_answer, post):
@@ -95,7 +95,7 @@ def test_password_sign_in_refuses_bad_credentials(with_password, form):
 
     # then
     assert response["statusCode"] == 401
-    assert with_password.get("/")["headers"]["location"] == "/login"
+    assert with_password.get("/account")["headers"]["location"] == "/login"
 
 
 def test_password_sign_in_locks_then_reopens(with_password, clock):
@@ -143,7 +143,7 @@ def test_session_ends_when_it_expires(signed_in, clock):
     clock.now += SESSION_SECONDS
 
     # when
-    response = signed_in.get("/")
+    response = signed_in.get("/account")
 
     # then
     assert response["headers"]["location"] == "/login"
@@ -172,7 +172,7 @@ def test_a_token_of_another_kind_is_not_a_session(browser, signer):
     browser.cookies["__Host-athlete_session"] = signer.sign("google", {"email": "owner@example.com"}, 60)
 
     # when
-    response = browser.get("/")
+    response = browser.get("/account")
 
     # then
     assert response["headers"]["location"] == "/login"
@@ -184,7 +184,7 @@ def test_malformed_sessions_are_refused(browser, token):
     browser.cookies["__Host-athlete_session"] = token
 
     # when
-    response = browser.get("/")
+    response = browser.get("/account")
 
     # then
     assert response["headers"]["location"] == "/login"
